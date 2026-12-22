@@ -264,6 +264,7 @@ log((await p2.locator(".letter").innerText()).includes("Gracias editado"), "edic
 // diseño desde el navbar: slider horizontal, deslizar previsualiza de fondo
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+await page.waitForTimeout(900); // scroll arriba + árbol encogiéndose
 log(await page.locator("#styleGallery .style-card").count() === 8,
   "icono de diseño abre la galería de estilos");
 log(await page.locator("#colors .dot").count() === 5,

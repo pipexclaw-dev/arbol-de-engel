@@ -53,14 +53,25 @@ body.style-sheet-open #treeWrap{height:min(26dvh,240px)}
 body.style-sheet-open .ribbon,body.style-sheet-open .sub{display:none}
 body.style-sheet-open h1{font-size:1.5rem}
 /* Hoja de diseño compacta: que quepa sin tapar el árbol de fondo */
-#styleSection.open{padding:14px 18px}
-#styleSection label{margin:10px 0 4px}
+#styleSection.open{padding:10px 16px}
+#styleSection h2{font-size:1.12rem;margin:0}
+#styleSection .sheetHead{align-items:center}
+#styleSection .sheetClose{width:34px;height:34px}
+#styleSection label{margin:6px 0 2px;font-size:.92rem}
 #styleSection .colors{gap:10px;margin-top:2px}
-#styleSection .colors .dot{width:38px;height:38px}
-#styleSection .style-card img{height:72px}
-#styleSection .style-card .meta{padding:7px 10px 9px}
-#styleSection .previewInline{padding:10px 12px;margin-top:8px}
-#styleSection .previewInline .btn{padding:10px 6px;margin-top:8px}
+#styleSection .colors button{gap:3px;font-size:.72rem}
+#styleSection .colors .dot{width:34px;height:34px}
+#styleSection .styles{margin-top:2px;padding-top:4px;padding-bottom:8px}
+#styleSection .style-card{flex-basis:112px}
+#styleSection .style-card img{height:58px}
+#styleSection .style-card .meta{padding:5px 8px 7px}
+#styleSection .style-card .nm{font-size:.85rem}
+#styleSection .style-card .pr{font-size:.75rem;margin-top:1px}
+#styleSection .sliderHint{font-size:.8rem}
+#styleSection .previewInline{padding:8px 10px;margin-top:6px}
+#styleSection .previewInline .barTitle{font-size:.95rem;margin:0}
+#styleSection .previewInline .hint{font-size:.82rem}
+#styleSection .previewInline .btn{padding:9px 6px;margin-top:6px;font-size:.88rem}
 #tree3d{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
 #tree3d:active{cursor:grabbing}
 .dragHint{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
