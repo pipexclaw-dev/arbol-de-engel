@@ -86,9 +86,6 @@ body.style-sheet-open #justSaved,body.photo-open #justSaved{display:none}
 .ownerPhotoX{flex:none;width:26px;height:26px;border-radius:50%;cursor:pointer;
   border:1px solid #ef476f66;background:#ffffff10;color:#ffb3c6;font-size:.8rem}
 /* Fondos al crear el árbol: chips compactos en la tarjeta de la landing */
-.createBg{margin-top:14px;text-align:left}
-.createBg .bgChips{flex-wrap:wrap;overflow:visible;margin-top:7px}
-.createBg .bgChips button{padding:7px 12px;font-size:.82rem}
 /* Interruptor de ocultar nombre en el editor de regalo */
 .toggleRow{display:flex;align-items:center;gap:12px;margin-top:18px;padding:13px 14px;
   border:1px solid var(--line);border-radius:16px;background:#ffffff08;cursor:pointer}
@@ -146,6 +143,11 @@ textarea{min-height:84px;resize:vertical}
   box-shadow:0 8px 22px #e8b64c44}
 .btn-green{background:linear-gradient(180deg,#5eead4,var(--green));color:#04332d}
 .btn-ghost{background:#ffffff14;color:var(--ink);border:1px solid var(--line)}
+.btn-danger{background:linear-gradient(180deg,#fda4af,#ef476f);color:#4a0a1a}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:118px;z-index:60;
+  width:min(520px,calc(100vw - 28px));background:#0b1e36f2;color:#fff7e8;
+  border:1px solid #e8b64c88;border-radius:18px;padding:14px 18px;text-align:center;
+  box-shadow:0 18px 44px #000b;backdrop-filter:blur(8px);line-height:1.45}
 .btn:active{transform:scale(.985)}
 .btn:disabled{opacity:.6}
 .row{display:flex;gap:10px}.row>*{flex:1}
@@ -1502,6 +1504,39 @@ async function copyText(t,btn){
       setTimeout(()=>btn.textContent=o,1800);}}
   catch{prompt("Copia tu enlace:",t);}
 }
+/* Confirmación propia, con el diseño de la web: nada de ventana
+   nativa del navegador. Devuelve true si confirma. */
+function confirmSheet({title,msg,yes,no="Seguir editando",danger=false}){
+  return new Promise(res=>{
+    const root=$("#modalRoot");
+    root.innerHTML=`<div class="modal" role="alertdialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="sheet" style="text-align:center">
+        <h2>${esc(title)}</h2>
+        <p class="hint" style="font-size:1rem">${esc(msg)}</p>
+        <div class="row" style="margin-top:18px">
+          <button class="btn btn-ghost" id="confirmNo" style="margin-top:0">${esc(no)}</button>
+          <button class="btn ${danger?"btn-danger":"btn-gold"}" id="confirmYes" style="margin-top:0">${esc(yes)}</button>
+        </div>
+      </div></div>`;
+    const close=v=>{root.innerHTML="";res(v);};
+    root.querySelector("#confirmNo").onclick=()=>close(false);
+    root.querySelector("#confirmYes").onclick=()=>close(true);
+    root.querySelector(".modal").addEventListener("click",e=>{
+      if(e.target.classList.contains("modal"))close(false);});
+    root.querySelector("#confirmNo").focus();
+  });
+}
+function showToast(msg){
+  document.querySelector(".toast")?.remove();
+  const t=document.createElement("div");t.className="toast";t.textContent=msg;
+  t.setAttribute("role","status");document.body.appendChild(t);
+  setTimeout(()=>t.remove(),5200);
+}
+/* Compartir solo en móvil: en PC (ratón, pantalla grande) la foto y
+   el vídeo se guardan como archivo, sin menú de compartir. */
+const shareMode=()=>
+  (matchMedia("(pointer:coarse)").matches && innerWidth<1024) ? "share" : "download";
+window.__shareMode=shareMode;
 function shareButtons(text,url){
   const wa="https://wa.me/?text="+encodeURIComponent(text+" "+url);
   const fb="https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(url);
@@ -1545,8 +1580,10 @@ function enterPhotoMode(name,gifts){
     <button id="photoPause" class="photoIconBtn" aria-pressed="true"
       aria-label="Reanudar el giro del árbol" title="Reanudar el giro">▶️</button>
     <button id="takeVideo" class="photoIconBtn"
-      aria-label="Grabar vídeo corto del árbol girando" title="Vídeo corto (3 vueltas)">🎥</button>
-    <button id="takePhoto" aria-label="Tomar foto y compartir" title="Tomar foto y compartir">📸</button>
+      aria-label="${shareMode()==="share"?"Grabar vídeo del árbol girando y compartirlo":"Grabar vídeo del árbol girando y guardarlo"}"
+      title="${shareMode()==="share"?"Vídeo del árbol (2 vueltas, 20 s)":"Guardar vídeo del árbol (2 vueltas, 20 s)"}">🎥</button>
+    <button id="takePhoto" aria-label="${shareMode()==="share"?"Tomar foto y compartir":"Tomar foto y guardarla"}"
+      title="${shareMode()==="share"?"Tomar foto y compartir":"Guardar foto"}">📸</button>
     <button id="cancelPhoto" aria-label="Cancelar" title="Cancelar">✕</button></div>
   ${photoGifts.length?`<div class="photoNames" role="group" aria-label="Nombres en la captura">
     <span class="pnLbl">🙈 Ocultar en la foto:</span>
@@ -1589,6 +1626,9 @@ function enterPhotoMode(name,gifts){
     const btn=$("#takeVideo");
     btn.disabled=true;btn.textContent="⏳";
     bar.querySelectorAll("button,input").forEach(el=>{el.disabled=true;});
+    const tVideo0=Date.now();
+    const videoTick=setInterval(()=>{
+      btn.textContent=Math.max(0,20-Math.floor((Date.now()-tVideo0)/1000))+"s";},500);
     try{
       const ok=await shareTreeVideo(photoName);
       if(ok)exitPhotoMode();
@@ -1601,6 +1641,7 @@ function enterPhotoMode(name,gifts){
       bar.querySelectorAll(".nameChip").forEach((el,i)=>{
         if(photoGifts[i]?.hideName)el.disabled=true;});
     }
+    clearInterval(videoTick);
     btn.disabled=false;btn.textContent="🎥";
   };
 }
@@ -1665,21 +1706,22 @@ function treePhotoBlob(name){
 const shareText=() =>
   `🎄 Ya dejé regalos bajo mi árbol para mis seres queridos. Crea tu propio árbol, es gratis: ${rootLink()}`;
 async function shareFile(file,name,what){
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
+  // En móvil, menú de compartir; en PC, guardar el archivo directamente.
+  if(shareMode()==="share"&&navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],text:shareText(),title:"El árbol de "+name});return true;}
     catch(e){if(e.name==="AbortError")return true;}
   }
   const a=document.createElement("a");
   a.href=URL.createObjectURL(file);a.download=file.name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  alert(what+" descargado 🎄 Súbelo a tu estado de WhatsApp o a Instagram y pega este enlace: "+rootLink());
+  showToast(what+" guardado 🎄 Súbelo a tu estado de WhatsApp o a Instagram y pega este enlace: "+rootLink());
   return true;
 }
 async function shareTreePhoto(name){
   const blob=await treePhotoBlob(name);
   await shareFile(new File([blob],"mi-arbol.png",{type:"image/png"}),name,"Foto");
 }
-/* Vídeo corto: el árbol da tres vueltas en vertical para estados,
+/* Vídeo: el árbol da dos vueltas suaves en ~20 s, en vertical para estados,
    con título y URL arriba y los nombres ocultos que elegiste.
    MediaRecorder sobre un canvas compuesto; si el navegador no puede,
    aviso claro y la foto sigue funcionando. */
@@ -1702,13 +1744,13 @@ async function shareTreeVideo(name){
   const chunks=[];
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   const stopped=new Promise(r=>{rec.onstop=r;});
-  const startRot=rotY,dur=7200,t0=performance.now();
+  const startRot=rotY,dur=20000,turns=2,t0=performance.now();
   rec.start(250);
   await new Promise(done=>{
     (function frame(now){
       const t=Math.min((now-t0)/dur,1);
-      const e=t*t*(3-2*t); // suave al arrancar y al parar: tres vueltas exactas
-      rotY=startRot+e*Math.PI*6;
+      const e=t*t*(3-2*t); // suave al arrancar y al parar: dos vueltas exactas
+      rotY=startRot+e*Math.PI*2*turns;
       renderer.render(scene,camera);
       drawTreeCard(x,540,960,name,225,H);
       if(track.requestFrame)track.requestFrame(); // fotograma sí o sí
@@ -1719,7 +1761,7 @@ async function shareTreeVideo(name){
   rotY=startRot;velY=0;restoreCapture();
   const type=mime.split(";")[0],ext=type.includes("mp4")?"mp4":"webm";
   const blob=new Blob(chunks,{type});
-  window.__lastVideo={type,size:blob.size,duration:dur};
+  window.__lastVideo={type,size:blob.size,duration:dur,turns};
   videoState="done";
   await shareFile(new File([blob],"mi-arbol."+ext,{type}),name,"Vídeo");
   return true;
@@ -1803,14 +1845,13 @@ const SAMPLE_GIFTS=[
 
 /* ---------- Pantalla: crear árbol (raíz) ----------
    Landing lo más básica posible: árbol genérico de muestra girando con
-   etiquetas familiares, tu nombre y el botón de crear. El color de las
-   lucecitas y los diseños viven dentro, en Diseño del navbar del dueño. */
+   etiquetas familiares, tu nombre y el botón de crear, y nada más.
+   Fondo, foto, color y diseños viven dentro, en Diseño del dueño. */
 function viewHome(){
   highlightIdx=-1;
   previewBackground=null;previewOwnerPhoto=false;
   setTree(null,"dorado",SAMPLE_GIFTS.map(g=>g.to),"clasico",
     {background:"minimal",backgroundPhoto:"",ownerPhoto:""});
-  let createBg="minimal",createBgPhoto="";
   $("#subtitle").textContent="Toca una cajita del árbol y mira un regalo de ejemplo. Después, crea el tuyo.";
   app.innerHTML=`
   <div id="sampleBox" class="hidden"></div>
@@ -1819,13 +1860,6 @@ function viewHome(){
     <p class="hint">Deja regalos-carta bajo tu árbol 3D para tus seres queridos y envía a cada persona su enlace secreto por WhatsApp. Gratis, sin cuentas, en un minuto.</p>
     <label for="name" style="text-align:left">Tu nombre</label>
     <input type="text" id="name" maxlength="40" placeholder="Ej.: María" autocomplete="name">
-    <div class="createBg">
-      <label style="margin:0">🖼️ Fondo de tu árbol</label>
-      <p class="hint">Tócalo y míralo puesto arriba. Podrás cambiarlo cuando quieras, en Diseño.</p>
-      ${bgChipsHTML("createBgChips","minimal")}
-      <input type="file" id="createBgPhoto" accept="image/*" class="hidden"
-        aria-label="Subir tu foto de fondo">
-    </div>
     <button class="btn btn-gold" id="create">Crear mi árbol 🎁</button>
     <p class="err hidden" id="err"></p>
   </section>`;
@@ -1844,21 +1878,6 @@ function viewHome(){
       $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});};
     box.appendChild(back);
   };
-  const paintCreateBg=()=>{
-    document.querySelectorAll("#createBgChips button").forEach(c=>
-      c.setAttribute("aria-pressed",c.dataset.bg===createBg));
-    curBackground=createBg;curBackgroundPhoto=createBgPhoto;buildTree();
-  };
-  $("#createBgChips").addEventListener("click",e=>{
-    const b=e.target.closest("button");if(!b)return;
-    if(b.dataset.bg==="foto"&&!createBgPhoto){$("#createBgPhoto").click();return;}
-    createBg=b.dataset.bg;paintCreateBg();
-  });
-  $("#createBgPhoto").addEventListener("change",async e=>{
-    const f=e.target.files[0];if(!f)return;
-    try{createBgPhoto=await shrinkPhoto(f);createBg="foto";paintCreateBg();}
-    catch(err){const el=$("#err");el.textContent=err.message;el.classList.remove("hidden");}
-  });
   $("#name").addEventListener("keydown",e=>{if(e.key==="Enter")$("#create").click();});
   $("#create").onclick=async()=>{
     const name=$("#name").value.trim(),err=$("#err");
@@ -1869,7 +1888,7 @@ function viewHome(){
     try{
       const d=await api("/api/tree",{method:"POST",
         body:JSON.stringify({name,color:"dorado",style:"clasico",
-          background:createBg,backgroundPhoto:createBg==="foto"?createBgPhoto:""})});
+          background:"minimal",backgroundPhoto:""})});
       location.href="?arbol="+d.treeId+"&llave="+d.owner+"&nuevo=1";
     }catch(e){err.textContent=e.message;err.classList.remove("hidden");
       $("#create").disabled=false;$("#create").textContent="Crear mi árbol 🎁";}
@@ -1936,7 +1955,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     ${sheetHead("Comparte tu árbol")}
     <p class="hint">Hay tres cosas distintas. No se mezclan:</p>
     <h3>📸 1. Foto o vídeo de mi árbol</h3>
-    <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. Se abre la cámara sobre tu árbol 3D de verdad, quieto para encuadrar: lo giras tú o das play, eliges qué nombres se ven y tomas la foto 📸 o un vídeo corto 🎥 de tres vueltas con tus cajitas. El mensaje con el enlace va en el texto que la acompaña.</p>
+    <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. Se abre la cámara sobre tu árbol 3D de verdad, quieto para encuadrar: lo giras tú o das play, eliges qué nombres se ven y tomas la foto 📸 o un vídeo 🎥 de dos vueltas suaves en 20 segundos con tus cajitas. En el móvil se comparte; en el ordenador se guarda el archivo. El mensaje con el enlace va en el texto que la acompaña.</p>
     <p class="hint">💡 En tu vista «Mi estado» el enlace del pie no se toca porque eres el dueño; a quien vea tu estado sí le funciona. La foto lleva el dominio en grande arriba, sin tapar tus regalos.</p>
     <button class="btn btn-gold" id="shareCardBtn">Foto o vídeo de mi árbol 📸🎥</button>
     <h3>🔗 2. Enlace de mi árbol</h3>
@@ -2095,6 +2114,9 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     // Qué nombres NO puede ver este destinatario en tu árbol (tokens).
     const hiddenFor=new Set(Array.isArray(gift?.hiddenNames)?gift.hiddenNames:[]);
     const otherGifts=tree.gifts.filter(g=>g.token!==(gift?.token||""));
+    // Ya no se ofrece ocultar su nombre, pero un regalo creado antes con
+    // el nombre oculto lo conserva al editarlo: no se rompen datos.
+    const keepHideName=!!gift?.hideName;
     closeSheets();closeOverlays();document.body.classList.add("gift-editor");
     app.innerHTML=`
     <section class="card editorCard" id="formCard">
@@ -2102,17 +2124,9 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       <p class="hint">Escribe su carta con calma. Solo sales de aquí cancelando o ${gift?"guardando los cambios":"creando el regalo"}.</p>
       <label for="to">¿Para quién es? <span class="req" aria-hidden="true">*</span></label>
       <input type="text" id="to" maxlength="60" placeholder="Nombre de esa persona" value="${esc(gift?.to||"")}">
-      <label class="toggleRow" for="hideName">
-        <input type="checkbox" id="hideName" ${gift?.hideName?"checked":""}>
-        <span class="txt"><strong>🙈 Ocultar su nombre en el árbol</strong>
-        <span>Su caja dirá «Para ti»: nadie sabrá que le regalaste a esa persona. Su enlace abre su carta igual.</span></span>
-        <span class="sw" aria-hidden="true"></span>
-      </label>
       <div class="visBox">
         <strong>👀 ¿Qué nombres puede ver esta persona?</strong>
-        <p class="hint">Cuando entre con su enlace verá tu árbol y buscará su caja.
-        Toca un nombre para que <strong>no</strong> lo vea: esa caja le dirá «Para ti».
-        Su propio nombre siempre lo verá. Por defecto ve todos.</p>
+        <p class="hint">Selecciona los nombres que NO puede ver esta persona de tu árbol. Su propio nombre siempre lo verá. Por defecto ve todos.</p>
         ${otherGifts.length?`<div class="visChips" id="visChips" role="group"
           aria-label="Nombres que esta persona no verá">
           ${otherGifts.map(g=>g.hideName
@@ -2175,7 +2189,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     });
     const snapshot=()=>JSON.stringify({to:$("#to").value,thanks:$("#thanks").value,
       anecdote:$("#anecdote").value,hope:$("#hope").value,object,photo:photoData,
-      hideName:$("#hideName").checked,hiddenNames:[...hiddenFor].sort()});
+      hideName:keepHideName,hiddenNames:[...hiddenFor].sort()});
     const initial=snapshot();
     const showFormErr=m=>{const e=$("#formErr");e.textContent=m;e.classList.remove("hidden");};
     function selectObject(o){
@@ -2231,9 +2245,11 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       return true;
     }
     $("#cancelGift").onclick=async()=>{
-      if(snapshot()!==initial &&
-         !confirm(gift?"¿Cancelar la edición? Los cambios sin guardar se perderán."
-                      :"¿Cancelar este regalo? Lo que has escrito se perderá."))return;
+      if(snapshot()!==initial && !await confirmSheet({
+        title:gift?"¿Cancelar la edición?":"¿Cancelar este regalo?",
+        msg:gift?"Los cambios sin guardar se perderán."
+                :"Lo que has escrito se perderá.",
+        yes:"Sí, cancelar"}))return;
       document.body.classList.remove("gift-editor");
       await viewOwner(treeId,owner,false);
     };
@@ -2241,7 +2257,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       if(!validate())return;
       const body={treeId,owner,to:$("#to").value.trim(),thanks:$("#thanks").value.trim(),
         anecdote:$("#anecdote").value.trim(),hope:$("#hope").value.trim(),object,photo:photoData,
-        hideName:$("#hideName").checked,hiddenNames:[...hiddenFor],
+        hideName:keepHideName,hiddenNames:[...hiddenFor],
         example:gift?!!gift.example:false};
       const btn=$("#saveGift");btn.disabled=true;btn.textContent="Guardando…";
       $("#cancelGift").disabled=true;
@@ -2298,7 +2314,9 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     if(b.dataset.act==="view")openOwnerGift(g);
     if(b.dataset.act==="edit")openGiftEditor(g);
     if(b.dataset.act==="del"){
-      if(!confirm(`¿Eliminar el regalo para ${g.to}? Su enlace dejará de funcionar. Esto no se puede deshacer.`))return;
+      if(!await confirmSheet({title:`¿Eliminar el regalo para ${g.to}?`,
+        msg:"Su enlace dejará de funcionar. Esto no se puede deshacer.",
+        yes:"Sí, eliminar",no:"No, conservarlo",danger:true}))return;
       b.disabled=true;
       try{
         const d=await api(`/api/gift?treeId=${encodeURIComponent(treeId)}&owner=${encodeURIComponent(owner)}&token=${encodeURIComponent(g.token)}`,{method:"DELETE"});

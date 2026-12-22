@@ -59,6 +59,33 @@ async function tapGiftBox(pg, i) {
   await pg.mouse.click(pos.x, pos.y);
   await pg.waitForTimeout(350);
 }
+// Tocar una tarjeta del slider puede perder el clic contra el snap:
+// reintenta hasta que la vista previa/activación sea la pedida.
+async function pickStyle(pg, id) {
+  for (let i = 0; i < 5; i++) {
+    await pg.locator(`[data-style="${id}"]`).evaluate(c =>
+      c.scrollIntoView({ inline: "center", block: "nearest" }));
+    await pg.click(`[data-style="${id}"]`);
+    try {
+      await pg.waitForFunction(sid => window.__previewStyle() === sid ||
+        document.querySelector(`[data-style="${sid}"][aria-pressed="true"]`),
+        id, { timeout: 3500 });
+      return;
+    } catch { if (i === 4) throw new Error("no se pudo elegir el estilo " + id); }
+  }
+}
+async function pickBg(pg, id) {
+  for (let i = 0; i < 5; i++) {
+    await pg.locator(`#designBgChips [data-bg="${id}"]`).evaluate(c =>
+      c.scrollIntoView({ inline: "center", block: "nearest" }));
+    await pg.click(`#designBgChips [data-bg="${id}"]`);
+    try {
+      await pg.waitForFunction(bid => window.__previewBackground() === bid,
+        id, { timeout: 3500 });
+      return;
+    } catch { if (i === 4) throw new Error("no se pudo elegir el fondo " + id); }
+  }
+}
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); await wire(page);
 let dialogAction = "accept";
@@ -75,8 +102,9 @@ log((await page.locator("#title").innerText()) === "Mi Árbol de Navidad",
 const homeText = await page.locator("body").innerText();
 log(!homeText.includes("ENGEL") && !homeText.includes("Engel"),
   "landing sin Engel en ningún sitio visible");
-log(await page.locator("#createBgChips button").count() === 5,
-  "al crear se puede elegir fondo: minimalista, casa, montaña, Belén o mi foto");
+log(await page.locator("#createBgChips").count() === 0 &&
+    !homeText.includes("Fondo de tu árbol") && !homeText.includes("Mi foto"),
+  "home sin opciones de fondo ni mi foto: solo nombre y Crear mi árbol");
 log(await page.locator("#colors").count() === 0 &&
     await page.locator("#styleGallery").count() === 0 &&
     await page.locator('a[href*="regalo=ejemplo"]').count() === 0,
@@ -113,11 +141,6 @@ log(Math.abs(rot1 - rot0) > 0.8, "el árbol 3D gira al arrastrar (" + rot0.toFix
 await page.waitForTimeout(600);
 await page.screenshot({ path: "/tmp/arbol-home.png" });
 await page.fill("#name", "Prueba");
-await page.click('#createBgChips [data-bg="montana"]');
-await page.waitForFunction(() => window.__background() === "montana");
-await page.waitForTimeout(500);
-await page.screenshot({ path: "/tmp/arbol-fondo-montana.png" });
-log(true, "fondo montaña nevada previsualizado en la landing al crear");
 await page.click("#create");
 await page.waitForSelector("#ownerNav", { timeout: 15000 });
 log(page.url().includes("llave="), "árbol creado con enlace secreto de dueño");
@@ -131,8 +154,8 @@ log(await page.locator("#navHome").isVisible() && await page.locator("#navKey").
 await page.click("#keyClose");
 log((await page.locator("#title").innerText()) === "El árbol de Prueba",
   "el árbol de cada usuario conserva su nombre");
-log(await page.evaluate(() => window.__savedBackground()) === "montana",
-  "el fondo elegido al crear queda guardado en el árbol");
+log(await page.evaluate(() => window.__savedBackground()) === "minimal",
+  "el árbol nace minimalista; el fondo se elige dentro, en Diseño");
 log(await page.locator(".modal").count() === 0 &&
     !(await page.locator("#giftSection").isVisible()) &&
     !(await page.locator("#styleSection").isVisible()) &&
@@ -172,13 +195,20 @@ await page.click("#saveGift");
 log((await page.locator("#formErr").innerText()).includes("mensaje") &&
     (await page.locator("#to").inputValue()) === "Persona Prueba",
   "validación conserva lo escrito y dice qué falta");
-// cancelar con confirmación: primero no, luego sí
-dialogAction = "dismiss";
+// cancelar con confirmación PROPIA (nada de ventana del navegador): no, luego sí
 await page.click("#cancelGift");
+await page.waitForSelector("#confirmYes", { timeout: 5000 });
+log((await page.locator(".modal").innerText()).includes("¿Cancelar este regalo?") &&
+    await page.locator("#confirmNo").isVisible(),
+  "cancelar abre confirmación con el diseño de la web");
+await page.screenshot({ path: "/tmp/arbol-confirmar-cancelar.png" });
+await page.click("#confirmNo");
 await page.waitForTimeout(400);
-log(await page.locator("#formCard").isVisible(), "cancelar pide confirmación y respeta el no");
-dialogAction = "accept";
+log(await page.locator("#formCard").isVisible() && await page.locator(".modal").count() === 0,
+  "confirmación propia respeta el no: sigo editando");
 await page.click("#cancelGift");
+await page.waitForSelector("#confirmYes", { timeout: 5000 });
+await page.click("#confirmYes");
 await page.waitForSelector("#ownerNav", { timeout: 10000 });
 log(await page.locator("#treeWrap").isVisible() && await page.locator("#formCard").count() === 0,
   "cancelar confirmado vuelve al panel con su árbol");
@@ -221,21 +251,46 @@ log(treeBox && treeBox.y < 500 && justText.includes("¡Regalo creado!") &&
 log(await page.locator("#formCard").count() === 0 && await page.locator("#treeWrap").isVisible(),
   "al guardar sale de la página exclusiva y aterriza en el árbol");
 await page.screenshot({ path: "/tmp/arbol-panel.png" });
-// segundo regalo: su caja no debe abrirse desde el enlace del primero
-await page.click("#anotherGift");
+// segundo regalo con nombre oculto GLOBAL: la opción ya no se ofrece en
+// la UI, pero un regalo creado antes así debe seguir igual (dato antiguo)
+const hiddenToken = await page.evaluate(async () => {
+  const q = new URLSearchParams(location.search);
+  const r = await fetch("/api/gift", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ treeId: q.get("arbol"), owner: q.get("llave"),
+      to: "Otra Persona", thanks: "Secreto ajeno que no debe verse.",
+      anecdote: "", hope: "", object: "corazon", photo: "",
+      hideName: true, hiddenNames: [], example: false }) });
+  const d = await r.json();
+  return d.gift.token;
+});
+const hiddenGiftUrl = giftUrl.split("regalo=")[0] + "regalo=" + hiddenToken;
+for (let i = 0; i < 14; i++) { // KV puede devolver una versión anterior
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector("#ownerNav", { timeout: 15000 });
+  const n = await page.evaluate(() => window.__giftNames());
+  if (n.length === 2 && n.includes("Persona Prueba") && n.includes("Para ti")) break;
+  await page.waitForTimeout(2500);
+}
+const ownerNames = await page.evaluate(() => window.__giftNames());
+log(ownerNames.includes("Para ti") && !ownerNames.includes("Otra Persona"),
+  "regalo antiguo con nombre oculto: su caja dice «Para ti»: " + ownerNames.join(", "));
+// editarlo: sin sección 🙈, texto exacto de visibilidad y conserva el oculto
+await page.click("#navGifts");
+await page.waitForSelector('[data-act="edit"]', { timeout: 5000 });
+await page.locator('[data-act="edit"]').nth(1).click();
 await page.waitForSelector("#formCard", { timeout: 10000 });
-await page.fill("#to", "Otra Persona");
-await page.fill("#thanks", "Secreto ajeno que no debe verse.");
-await page.click("label.toggleRow"); // 🙈 Ocultar su nombre en el árbol
-log(await page.locator("#hideName").isChecked(),
-  "interruptor de ocultar su nombre activado al crear el regalo");
+const editorText = await page.locator("#formCard").innerText();
+log(await page.locator("#hideName").count() === 0 &&
+    !editorText.includes("Ocultar su nombre en el árbol") &&
+    editorText.includes("👀 ¿Qué nombres puede ver esta persona?") &&
+    editorText.includes("Selecciona los nombres que NO puede ver esta persona de tu árbol. Su propio nombre siempre lo verá. Por defecto ve todos."),
+  "editor sin sección 🙈 y con el texto exacto de visibilidad");
 await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
-const hiddenGiftUrl = (await page.locator("#justSaved .linkbox").innerText()).trim();
-const ownerNames = await page.evaluate(() => window.__giftNames());
-log(ownerNames.includes("Para ti") && !ownerNames.includes("Otra Persona") &&
+log((await page.evaluate(() => window.__giftNames())).includes("Para ti") &&
     (await page.locator("#justSavedCard").innerText()).includes("nombre oculto"),
-  "caja con nombre oculto dice «Para ti» en el árbol del dueño: " + ownerNames.join(", "));
+  "editar un regalo con nombre oculto lo conserva: sigue «Para ti»");
 
 // tercer regalo visible: servirá para ocultar su nombre solo a una persona
 await page.click("#anotherGift");
@@ -306,10 +361,13 @@ await p2.screenshot({ path: "/tmp/arbol-carta.png" });
 log(await p2.getByText("Crea tu propio árbol con tus propios regalos").isVisible(), "botón viral visible");
 log(await p2.locator("#ownerNav").count() === 0, "carta de regalo sin navbar de dueño");
 
-// árbol público en sesión limpia: nombres sí, cartas no
-await p2.goto(toLocal(publicUrl), { waitUntil: "networkidle" });
-await p2.waitForFunction(() => document.body.innerText.includes("Busca tu nombre") &&
-  document.body.innerText.includes("Persona Prueba"), null, { timeout: 15000 });
+// árbol público en sesión limpia: nombres sí, cartas no (KV puede propagar)
+for (let i = 0; i < 14; i++) {
+  await p2.goto(toLocal(publicUrl), { waitUntil: "networkidle" });
+  const t = await p2.locator("body").innerText();
+  if (t.includes("Busca tu nombre") && t.includes("Persona Prueba")) break;
+  await p2.waitForTimeout(2500);
+}
 const pubText = await p2.locator("body").innerText();
 log(pubText.includes("Persona Prueba") && pubText.includes("Para ti") &&
     !pubText.includes("Otra Persona") && pubText.includes("Busca tu nombre"),
@@ -369,7 +427,7 @@ log((await page.locator("#giftList").innerText()).includes("NOMBRE OCULTO") &&
 await page.click('[data-act="edit"]');
 await page.waitForSelector("#formCard", { timeout: 10000 });
 log(!(await page.locator("#treeWrap").isVisible()) &&
-    !(await page.locator("#hideName").isChecked()) &&
+    await page.locator("#hideName").count() === 0 &&
     (await page.locator("#thanks").inputValue()) === "Gracias por este año." &&
     (await page.locator("#saveGift").innerText()).includes("Guardar cambios"),
   "editar también abre su página exclusiva con los datos cargados");
@@ -476,8 +534,7 @@ log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() ==
     await page.evaluate(() => window.__previewStyle()) === null,
   "volver a mi estilo restaura el básico sin guardar");
 // tocar un premium: vista previa en la hoja, quedarse -> pago simulado y guardado
-await page.locator('[data-style="lujo"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('[data-style="lujo"]');
+await pickStyle(page, "lujo");
 await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
 log((await page.locator("#previewActions").innerText()).includes("👀") &&
     await page.locator(".previewTag").count() === 0 &&
@@ -507,29 +564,28 @@ await page.waitForSelector("#styleSection.open", { timeout: 5000 });
 log(await page.locator('[data-style="lujo"][aria-pressed="true"]').count() === 1, "estilo premium guardado en el árbol");
 await page.screenshot({ path: "/tmp/arbol-lujo.png" });
 // volver al básico: gratis, se activa directo sin vista previa ni pago
-await page.locator('[data-style="clasico"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('[data-style="clasico"]');
-await page.waitForFunction(() =>
-  document.querySelector('[data-style="clasico"][aria-pressed="true"]'), null, { timeout: 10000 });
+await pickStyle(page, "clasico");
 await page.waitForTimeout(600);
 log(await page.locator("#previewKeep").count() === 0 &&
     await page.locator("#payBtn").count() === 0 && await page.locator(".modal").count() === 0,
   "básico gratuito activado directo, sin ventana ni caja");
 // y el premium ya comprado también: directo, sin precio ni pago, tras recargar
-await page.locator('[data-style="lujo"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('[data-style="lujo"]');
-await page.waitForFunction(() =>
-  document.querySelector('[data-style="lujo"][aria-pressed="true"]'), null, { timeout: 10000 });
+for (let i = 0; i < 4; i++) { // el snap del slider puede robar un clic
+  await page.locator('[data-style="lujo"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
+  await page.click('[data-style="lujo"]');
+  try {
+    await page.waitForFunction(() =>
+      document.querySelector('[data-style="lujo"][aria-pressed="true"]'), null, { timeout: 4000 });
+    break;
+  } catch { if (i === 3) throw new Error("lujo comprado no se activó directo"); }
+}
 await page.waitForTimeout(600);
 const lujoCard2 = await page.locator('[data-style="lujo"]').innerText();
 log(await page.locator("#previewKeep").count() === 0 &&
     await page.locator("#payBtn").count() === 0 && await page.locator(".modal").count() === 0 &&
     lujoCard2.includes("Tuyo") && !lujoCard2.includes("3,99"),
   "comprado persistente: se activa directo sin vista previa, precio ni caja");
-await page.locator('[data-style="clasico"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('[data-style="clasico"]');
-await page.waitForFunction(() =>
-  document.querySelector('[data-style="clasico"][aria-pressed="true"]'), null, { timeout: 10000 });
+await pickStyle(page, "clasico");
 await page.waitForTimeout(500);
 await page.click("#navStyle");
 log(await page.locator("#styleSection.open").count() === 0,
@@ -537,9 +593,7 @@ log(await page.locator("#styleSection.open").count() === 0,
 // BUG cazado: previsualizar sin comprar y salir NO deja el diseño puesto
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
-await page.locator('[data-style="neon"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('[data-style="neon"]');
-await page.waitForFunction(() => window.__previewStyle() === "neon", null, { timeout: 10000 });
+await pickStyle(page, "neon");
 await page.click("#navHome"); // salir por Inicio sin comprar
 await page.waitForTimeout(500);
 log(await page.evaluate(() => window.__previewStyle()) === null &&
@@ -549,9 +603,7 @@ log(await page.evaluate(() => window.__previewStyle()) === null &&
   "BUG: previsualizar Neón y salir por Inicio restaura el diseño real");
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
-await page.locator('[data-style="cristal"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('[data-style="cristal"]');
-await page.waitForFunction(() => window.__previewStyle() === "cristal", null, { timeout: 10000 });
+await pickStyle(page, "cristal");
 await page.click("#navGifts"); // salir a otra sección sin comprar
 await page.waitForTimeout(500);
 log(await page.evaluate(() => window.__previewStyle()) === null &&
@@ -559,9 +611,7 @@ log(await page.evaluate(() => window.__previewStyle()) === null &&
   "BUG: previsualizar Cristal y cambiar de sección restaura el diseño real");
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
-await page.locator('[data-style="neon"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('[data-style="neon"]');
-await page.waitForFunction(() => window.__previewStyle() === "neon", null, { timeout: 10000 });
+await pickStyle(page, "neon");
 await page.reload({ waitUntil: "networkidle" }); // recargar en plena vista previa
 await page.waitForSelector("#ownerNav", { timeout: 15000 });
 log(await page.evaluate(() => window.__previewStyle()) === null &&
@@ -583,9 +633,7 @@ await page.waitForSelector("#styleSection.open", { timeout: 5000 });
 log(await page.locator("#designBgChips button").count() === 5 &&
     await page.locator("#ownerPhotoBtn").isVisible(),
   "Diseño: fila compacta de fondos y foto del dueño");
-await page.locator('#designBgChips [data-bg="belen"]').evaluate(c =>
-  c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('#designBgChips [data-bg="belen"]');
+await pickBg(page, "belen");
 await page.waitForFunction(() => window.__previewBackground() === "belen" &&
   window.__background() === "belen", null, { timeout: 10000 });
 await page.waitForTimeout(500);
@@ -593,14 +641,12 @@ await page.screenshot({ path: "/tmp/arbol-fondo-belen.png" });
 await page.click("#navHome"); // salir sin confirmar
 await page.waitForTimeout(500);
 log(await page.evaluate(() => window.__previewBackground()) === null &&
-    await page.evaluate(() => window.__background()) === "montana" &&
-    await page.evaluate(() => window.__savedBackground()) === "montana",
+    await page.evaluate(() => window.__background()) === "minimal" &&
+    await page.evaluate(() => window.__savedBackground()) === "minimal",
   "previsualizar fondo Belén y salir restaura el fondo real, sin persistir");
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
-await page.locator('#designBgChips [data-bg="casa"]').evaluate(c =>
-  c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('#designBgChips [data-bg="casa"]');
+await pickBg(page, "casa");
 await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
 await page.click("#previewKeep");
 await page.waitForFunction(() => window.__savedBackground() === "casa" &&
@@ -653,8 +699,7 @@ await page.waitForTimeout(400);
 // dejar el básico puesto para la foto (KV puede propagar con retraso)
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
-await page.locator('[data-style="clasico"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
-await page.click('[data-style="clasico"]');
+await pickStyle(page, "clasico");
 await page.waitForFunction(() => window.__curStyle() === "clasico" &&
   window.__previewStyle() === null, null, { timeout: 10000 });
 await page.click("#navHome");
@@ -687,6 +732,9 @@ await page.waitForSelector("#shareCardBtn", { timeout: 5000 });
 await page.click("#shareCardBtn");
 await page.waitForSelector("#photoBar", { timeout: 10000 });
 log(await page.evaluate(() => window.__photoMode()), "modo cámara abierto sobre el árbol real");
+log(await page.evaluate(() => window.__shareMode()) === "share" &&
+    (await page.locator("#takePhoto").getAttribute("title")).includes("compartir"),
+  "en móvil la foto se comparte con el menú del sistema");
 const photoTree = await page.locator("#treeWrap").boundingBox();
 const photoBarBox = await page.locator("#photoBar").boundingBox();
 log(photoTree.height >= 800 && photoBarBox.height < 150,
@@ -780,13 +828,15 @@ await page.click("#shareCardBtn");
 await page.waitForSelector("#photoBar", { timeout: 10000 });
 await page.locator("#photoBar .nameChip:not(:disabled)").first().click();
 await page.waitForFunction(() => window.__labelCount() === 2, null, { timeout: 10000 });
+const videoT0 = Date.now();
 const [videoDl] = await Promise.all([
-  page.waitForEvent("download", { timeout: 30000 }),
+  page.waitForEvent("download", { timeout: 60000 }),
   page.click("#takeVideo"),
 ]);
+const videoWall = (Date.now() - videoT0) / 1000;
 log(await page.evaluate(() => window.__videoState()) === "done" &&
     !await page.evaluate(() => window.__photoMode()),
-  "vídeo grabado (3 vueltas) y modo cámara cerrado al compartir");
+  "vídeo grabado (2 vueltas suaves) y modo cámara cerrado al compartir");
 const videoPath = "/tmp/mi-arbol-video." + (videoDl.suggestedFilename().split(".").pop() || "webm");
 await videoDl.saveAs(videoPath);
 const videoInfo = await page.evaluate(() => window.__lastVideo);
@@ -794,6 +844,16 @@ log(fs.statSync(videoPath).size > 100000 && videoInfo &&
     (videoInfo.type.includes("mp4") || videoInfo.type.includes("webm")),
   "vídeo vertical generado y descargable (" + fs.statSync(videoPath).size +
   " bytes, " + (videoInfo && videoInfo.type) + ", " + videoDl.suggestedFilename() + ")");
+const { execSync } = await import("node:child_process");
+let videoDur = NaN;
+try {
+  videoDur = parseFloat(execSync(
+    `ffprobe -v error -show_entries format=duration -of csv=p=0 "${videoPath}"`).toString());
+} catch {}
+log(videoInfo && videoInfo.duration === 20000 && videoInfo.turns === 2 &&
+    videoWall >= 19 && videoDur >= 18,
+  "vídeo de ~20 s y 2 giros: archivo " + videoDur.toFixed(1) +
+  " s, grabación " + videoWall.toFixed(1) + " s");
 log(await page.evaluate(() => window.__labelCount() === 3),
   "tras el vídeo, las etiquetas vuelven a tu árbol");
 // navbar cierra también el modo foto: nada queda abierto por detrás
@@ -847,12 +907,60 @@ await pd.waitForFunction(sv => window.__previewStyle() === null &&
   window.__curStyle() === sv, deskSaved, { timeout: 10000 });
 log(true, "escritorio: flecha ‹ vuelve a tu diseño real");
 await pd.screenshot({ path: "/tmp/arbol-escritorio-diseno.png" });
+// en PC la foto y el vídeo se GUARDAN como archivo, sin menú de compartir
+await pd.evaluate(() => {
+  window.__shareCalls = 0;
+  navigator.share = () => { window.__shareCalls++; return Promise.resolve(); };
+  navigator.canShare = () => true;
+});
+await pd.click("#navShare");
+await pd.waitForSelector("#shareCardBtn", { timeout: 5000 });
+await pd.click("#shareCardBtn");
+await pd.waitForSelector("#photoBar", { timeout: 10000 });
+log(await pd.evaluate(() => window.__shareMode()) === "download" &&
+    (await pd.locator("#takePhoto").getAttribute("title")).includes("Guardar"),
+  "en PC el botón es Guardar foto, sin compartir");
+const [deskPhotoDl] = await Promise.all([
+  pd.waitForEvent("download", { timeout: 30000 }),
+  pd.click("#takePhoto"),
+]);
+await deskPhotoDl.saveAs("/tmp/tarjeta-arbol-pc.png");
+log(deskPhotoDl.suggestedFilename().endsWith(".png") &&
+    fs.statSync("/tmp/tarjeta-arbol-pc.png").size > 50000 &&
+    await pd.evaluate(() => window.__shareCalls) === 0,
+  "PC: foto guardada como archivo y menú de compartir sin usar");
+await pd.click("#navShare");
+await pd.waitForSelector("#shareCardBtn", { timeout: 5000 });
+await pd.click("#shareCardBtn");
+await pd.waitForSelector("#photoBar", { timeout: 10000 });
+log((await pd.locator("#takeVideo").getAttribute("title")).includes("Guardar"),
+  "en PC el botón es Guardar vídeo, sin compartir");
+const [deskVideoDl] = await Promise.all([
+  pd.waitForEvent("download", { timeout: 60000 }),
+  pd.click("#takeVideo"),
+]);
+const deskVideoPath = "/tmp/mi-arbol-video-pc." +
+  (deskVideoDl.suggestedFilename().split(".").pop() || "webm");
+await deskVideoDl.saveAs(deskVideoPath);
+let deskVideoDur = NaN;
+try {
+  deskVideoDur = parseFloat(execSync(
+    `ffprobe -v error -show_entries format=duration -of csv=p=0 "${deskVideoPath}"`).toString());
+} catch {}
+log(fs.statSync(deskVideoPath).size > 100000 && deskVideoDur >= 18 &&
+    await pd.evaluate(() => window.__shareCalls) === 0,
+  "PC: vídeo guardado como archivo (" + deskVideoDur.toFixed(1) +
+  " s) y menú de compartir sin usar");
 await ctxDesk.close();
 
 // eliminar desde la hoja de regalos
 await page.click("#navGifts");
 await page.waitForSelector('[data-act="del"]', { timeout: 5000 });
 await page.locator('[data-act="del"]').first().click();
+await page.waitForSelector("#confirmYes", { timeout: 5000 });
+log((await page.locator(".modal").innerText()).includes("¿Eliminar el regalo"),
+  "eliminar también confirma con el diseño de la web");
+await page.click("#confirmYes");
 await page.waitForFunction(() => {
   const t = document.querySelector("#giftList").innerText;
   return !t.includes("Persona Prueba") && t.includes("Otra Persona");
