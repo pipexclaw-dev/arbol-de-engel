@@ -266,7 +266,7 @@ log(shareHrefs.length >= 2 && shareHrefs.every(h => !h.includes("llave=") && !h.
 // abrir regalo en sesión limpia
 const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const p2 = await ctx2.newPage(); await wire(p2);
-for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
+for (let i = 0; i < 14; i++) { // KV puede tardar en propagar
   await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
   if (await p2.locator("#tapStatus").count()) break;
   await p2.waitForTimeout(2500);
@@ -326,7 +326,7 @@ log(await p2.locator("#ownerNav").count() === 0 &&
 await p2.screenshot({ path: "/tmp/arbol-publico.png" });
 
 // el enlace propio del regalo con nombre oculto sí abre su carta
-for (let i = 0; i < 6; i++) {
+for (let i = 0; i < 14; i++) {
   await p2.goto(toLocal(hiddenGiftUrl), { waitUntil: "networkidle" });
   if (await p2.locator("#tapStatus").count()) break;
   await p2.waitForTimeout(2500);
@@ -383,7 +383,7 @@ log(await page.locator('#visChips .nameChip[aria-pressed="true"]:not(:disabled)'
 await page.screenshot({ path: "/tmp/arbol-visibilidad.png" });
 await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
-for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
+for (let i = 0; i < 14; i++) { // KV puede tardar en propagar
   await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
   if (await p2.locator("#tapStatus").count()) break;
   await p2.waitForTimeout(2500);
@@ -623,8 +623,13 @@ await page.waitForTimeout(800);
 await page.screenshot({ path: "/tmp/arbol-cuadro-dueno.png" });
 log(await page.locator("#ownerPhotoX").isVisible(),
   "cuadro con foto del dueño puesto y botón de quitar visible");
-await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector("#ownerNav", { timeout: 15000 });
+for (let i = 0; i < 8; i++) { // KV puede propagar con retraso al recargar
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector("#ownerNav", { timeout: 15000 });
+  if (await page.evaluate(() => window.__savedBackground()) === "foto" &&
+      await page.evaluate(() => window.__ownerPhoto()) === true) break;
+  await page.waitForTimeout(2500);
+}
 log(await page.evaluate(() => window.__savedBackground()) === "foto" &&
     await page.evaluate(() => window.__ownerPhoto()) === true,
   "fondo foto y cuadro del dueño persisten tras recargar");
