@@ -37,6 +37,28 @@ async function wire(page) {
   });
 }
 const toLocal = u => u.replace(BASE, LOCAL);
+// Girar el árbol arrastrando hasta dejar la cajita i de frente y tocarla
+async function tapGiftBox(pg, i) {
+  await pg.evaluate(() => scrollTo(0, 0));
+  await pg.waitForTimeout(250);
+  for (let k = 0; k < 8; k++) {
+    const { rot, ang } = await pg.evaluate(idx => ({
+      rot: window.__treeRot(), ang: window.__giftAngles()[idx] }), i);
+    let delta = ((ang - Math.PI / 2 - rot) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    if (Math.abs(delta) < 0.07) break;
+    const dx = Math.max(-170, Math.min(170, delta / 0.012));
+    const tb = await pg.locator("#tree3d").boundingBox();
+    const cx = tb.x + tb.width / 2, cy = tb.y + tb.height / 2;
+    await pg.mouse.move(cx, cy); await pg.mouse.down();
+    await pg.mouse.move(cx + dx, cy, { steps: 24 });
+    await pg.mouse.move(cx + dx + Math.sign(dx) * 2, cy, { steps: 3 });
+    await pg.mouse.up();
+    await pg.waitForTimeout(420);
+  }
+  const pos = await pg.evaluate(idx => window.__giftTapPos(idx), i);
+  await pg.mouse.click(pos.x, pos.y);
+  await pg.waitForTimeout(350);
+}
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); await wire(page);
 let dialogAction = "accept";
@@ -55,13 +77,26 @@ log(!homeText.includes("ENGEL") && !homeText.includes("Engel"),
   "landing sin Engel en ningún sitio visible");
 log(await page.locator("#colors").count() === 0 &&
     await page.locator("#styleGallery").count() === 0 &&
-    !homeText.includes("regalo de ejemplo") &&
     await page.locator('a[href*="regalo=ejemplo"]').count() === 0,
-  "landing sin color de lucecitas, sin diseños y sin regalo de ejemplo");
+  "landing sin color de lucecitas ni diseños; el ejemplo se abre tocando cajitas");
 const sampleNames = await page.evaluate(() => window.__giftNames());
 log(["Papá", "Mamá", "Hermana", "Tía"].every(n => sampleNames.includes(n)),
   "etiquetas familiares de muestra: " + sampleNames.join(", "));
 await page.screenshot({ path: "/tmp/arbol-landing.png" });
+// tocar una cajita de muestra abre su regalo de ejemplo
+await tapGiftBox(page, 0); // Papá
+await page.waitForSelector("#sampleBox .letter", { timeout: 10000 });
+const sampleText = await page.locator("#sampleBox").innerText();
+log(sampleText.includes("REGALO DE EJEMPLO") && sampleText.includes("Para ti, Papá") &&
+    sampleText.includes("Nuestro símbolo") && await page.locator("#create").isVisible(),
+  "tocar la cajita de Papá abre su ejemplo con mensaje y símbolo, Crear mi árbol visible");
+log(!sampleText.includes("❦") && !sampleText.includes("✦"),
+  "carta sin los símbolos ❦ ✦ ❦");
+await page.screenshot({ path: "/tmp/arbol-ejemplo-landing.png" });
+await page.click("#sampleBack");
+await page.waitForTimeout(400);
+log(await page.locator("#sampleBox .letter").count() === 0,
+  "volver del ejemplo al árbol de la landing");
 // giro del árbol arrastrando
 await page.evaluate(() => scrollTo(0, 0));
 await page.waitForTimeout(900);
@@ -177,6 +212,14 @@ log(treeBox && treeBox.y < 500 && justText.includes("¡Regalo creado!") &&
 log(await page.locator("#formCard").count() === 0 && await page.locator("#treeWrap").isVisible(),
   "al guardar sale de la página exclusiva y aterriza en el árbol");
 await page.screenshot({ path: "/tmp/arbol-panel.png" });
+// segundo regalo: su caja no debe abrirse desde el enlace del primero
+await page.click("#anotherGift");
+await page.waitForSelector("#formCard", { timeout: 10000 });
+await page.fill("#to", "Otra Persona");
+await page.fill("#thanks", "Secreto ajeno que no debe verse.");
+await page.click("#saveGift");
+await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
+log(true, "segundo regalo creado para Otra Persona");
 
 // sección compartir desde el navbar: imagen vs enlace del árbol vs enlace de regalo
 await page.click("#navShare");
@@ -197,14 +240,29 @@ const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, i
 const p2 = await ctx2.newPage(); await wire(p2);
 for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
   await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
-  if (await p2.locator("#giftBox").count()) break;
+  if (await p2.locator("#tapStatus").count()) break;
   await p2.waitForTimeout(2500);
 }
-log(await p2.locator("#giftBox").isVisible(), "enlace de regalo abre en sesión limpia");
-await p2.click("#giftBox", { force: true });
+const giftNames2 = await p2.evaluate(() => window.__giftNames());
+log(giftNames2.includes("Persona Prueba") && giftNames2.includes("Otra Persona") &&
+    (await p2.locator("body").innerText()).includes("Busca tu nombre y toca tu caja"),
+  "el enlace de regalo llega al árbol con todas las cajitas: " + giftNames2.join(", "));
+log(await p2.locator(".letter").count() === 0,
+  "al llegar, ninguna carta abierta: primero buscar tu nombre");
+// tocar la caja ajena no abre nada ni revela su carta
+await tapGiftBox(p2, 1); // Otra Persona
+const statusOther = await p2.locator("#tapStatus").innerText();
+log(statusOther.includes("Ese regalo es para Otra Persona") &&
+    await p2.locator(".letter").count() === 0 &&
+    !(await p2.locator("body").innerText()).includes("Secreto ajeno"),
+  "la caja ajena no se abre desde mi enlace ni revela su contenido");
+await p2.screenshot({ path: "/tmp/arbol-busca-tu-caja.png" });
+// tocar la mía sí abre mi carta
+await tapGiftBox(p2, 0); // Persona Prueba
 await p2.waitForSelector(".letter", { timeout: 10000 });
 const letter = await p2.locator(".letter").innerText();
 log(letter.includes("Gracias por este año") && letter.includes("Persona Prueba"), "carta visible con su texto");
+log(!letter.includes("❦") && !letter.includes("✦"), "carta real sin ❦ ✦ ❦");
 log(await p2.locator(".letter img").isVisible(), "foto visible en la carta");
 log(await p2.locator("#obj3d").isVisible(), "objeto 3D girando en la carta");
 log(letter.includes("Faro"), "objeto elegido (Faro) guardado con el regalo");
@@ -223,7 +281,11 @@ await p2.goto(toLocal(publicUrl), { waitUntil: "networkidle" });
 const pubText = await p2.locator("body").innerText();
 log(pubText.includes("Persona Prueba") && pubText.includes("Busca tu nombre"), "árbol público muestra los nombres");
 log(!pubText.includes("Gracias por este año") && !pubText.includes("anécdota de prueba"), "árbol público NO muestra cartas");
-log(await p2.locator("#giftBox").count() === 0, "árbol público no permite abrir cajas");
+await tapGiftBox(p2, 0);
+log((await p2.locator("#tapStatus").innerText()).includes("Ese regalo es para Persona Prueba") &&
+    await p2.locator(".letter").count() === 0 &&
+    !(await p2.locator("body").innerText()).includes("Gracias por este año"),
+  "en el árbol público tocar una caja solo avisa, no abre ninguna carta");
 log(await p2.locator("#ownerNav").count() === 0 &&
     await p2.getByText("Crea tu propio árbol con tus propios regalos").isVisible(),
   "vista pública sin navbar y con crear tu propio árbol visible");
@@ -231,7 +293,15 @@ await p2.screenshot({ path: "/tmp/arbol-publico.png" });
 
 // ejemplo
 await p2.goto(LOCAL + "/?regalo=ejemplo", { waitUntil: "networkidle" });
-await p2.click("#giftBox", { force: true });
+await p2.waitForSelector("#tapStatus", { timeout: 10000 });
+log((await p2.evaluate(() => window.__giftNames())).length === 6 &&
+    await p2.locator(".letter").count() === 0,
+  "ejemplo por enlace: llega al árbol con las 6 cajitas, carta cerrada");
+await tapGiftBox(p2, 0); // Papá no es la suya
+log((await p2.locator("#tapStatus").innerText()).includes("Ese regalo es para Papá") &&
+    await p2.locator(".letter").count() === 0,
+  "en el ejemplo, la caja ajena tampoco se abre");
+await tapGiftBox(p2, 1); // Mamá, la suya
 await p2.waitForSelector(".letter");
 const exText = await p2.locator("body").innerText();
 log(exText.includes("REGALO DE EJEMPLO"), "regalo de ejemplo marcado");
@@ -254,10 +324,10 @@ await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
 for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
   await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
-  if (await p2.locator("#giftBox").count()) break;
+  if (await p2.locator("#tapStatus").count()) break;
   await p2.waitForTimeout(2500);
 }
-await p2.click("#giftBox", { force: true });
+await tapGiftBox(p2, 0);
 await p2.waitForSelector(".letter");
 log((await p2.locator(".letter").innerText()).includes("Gracias editado"), "edición reflejada en el enlace");
 
@@ -388,9 +458,12 @@ log(bottomBright.green > 20000,
 // eliminar desde la hoja de regalos
 await page.click("#navGifts");
 await page.waitForSelector('[data-act="del"]', { timeout: 5000 });
-await page.click('[data-act="del"]');
-await page.waitForFunction(() => document.querySelector("#giftList").innerText.includes("Todavía no hay regalos"), null, { timeout: 15000 });
-log(true, "regalo eliminado del panel");
+await page.locator('[data-act="del"]').first().click();
+await page.waitForFunction(() => {
+  const t = document.querySelector("#giftList").innerText;
+  return !t.includes("Persona Prueba") && t.includes("Otra Persona");
+}, null, { timeout: 15000 });
+log(true, "regalo eliminado del panel (queda el de Otra Persona)");
 await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
 log((await p2.locator("body").innerText()).includes("no existe o fue eliminado"), "enlace eliminado ya no abre");
 

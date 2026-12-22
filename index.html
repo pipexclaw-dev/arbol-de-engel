@@ -153,11 +153,7 @@ textarea{min-height:84px;resize:vertical}
 .err{color:#ffb3c6;font-weight:700;margin-top:10px}
 .ok{color:#8ff5e2;font-weight:700;margin-top:10px}
 .hidden{display:none!important}
-#giftBox{display:block;margin:2px auto 0;background:none;border:0;cursor:pointer;
-  font-size:5.2rem;line-height:1;filter:drop-shadow(0 10px 18px #0009);
-  animation:bob 2.2s ease-in-out infinite}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
-@media (prefers-reduced-motion:reduce){#giftBox{animation:none}}
+#tapStatus{min-height:1.5em;font-weight:700}
 /* Carta-pergamino: papel envejecido con manchas, doble filete dorado,
    cursiva preciosa para saludos/firma y serif de carta para el mensaje. */
 .letter{position:relative;color:#4a2f18;margin:18px 0;padding:34px 26px 78px;
@@ -173,7 +169,6 @@ textarea{min-height:84px;resize:vertical}
 .letter h2{margin:.05em 0 .25em;text-align:center;
   font-family:"Dancing Script","Segoe Script",cursive;font-weight:600;
   font-size:2.35rem;line-height:1.15;color:#6b3a12}
-.letter .ornament{text-align:center;color:#a97a35;font-size:1.05rem;letter-spacing:.55em;margin:2px 0 10px}
 .letter p{font-family:"Cormorant Garamond",Georgia,serif;font-size:1.32rem;font-weight:500;
   line-height:1.58;white-space:pre-wrap;margin:.55em 0}
 .letter .from{text-align:right;margin-top:18px;
@@ -422,13 +417,22 @@ function applyStyleVars(){
 const canvas=$("#tree3d");
 let renderer,scene,camera,world,snowPts,lightsGroup,starMesh;
 let rotY=0.5,velY=reduced?0:0.0035,dragging=false,lastX=0,lastY=0,lastInteract=0;
-let camZoom=1,camLift=0,photoMode=false,highlightIdx=-1,giftAngles=[];
+let camZoom=1,camLift=0,photoMode=false,highlightIdx=-1,giftAngles=[],giftMeshes=[],highlightHalo=null,onGiftTap=null;
 let savedStyle="clasico",previewStyle=null,prevStyle=null;
 const ownedStyles=new Set(["clasico"]);
 window.__treeRot=()=>rotY;
 window.__photoMode=()=>photoMode;
 window.__previewStyle=()=>previewStyle;
 window.__giftNames=()=>giftNames.slice();
+window.__giftAngles=()=>giftAngles.slice();
+/* Posición en pantalla de una cajita (para pruebas y accesibilidad) */
+window.__giftTapPos=i=>{
+  const m=giftMeshes[i];if(!m||!camera)return null;
+  const v=new THREE.Vector3();m.getWorldPosition(v);const wz=v.z;
+  v.y+=0.45;v.project(camera);
+  const r=canvas.getBoundingClientRect();
+  return {x:r.left+(v.x*.5+.5)*r.width,y:r.top+(-v.y*.5+.5)*r.height,z:wz};
+};
 try{
   renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
 }catch(e){ canvas.replaceWith(Object.assign(document.createElement("p"),
@@ -456,9 +460,28 @@ if(renderer){
     rotY+=dx*0.012;velY=dx*0.012;lastInteract=performance.now();
     if(photoMode)camLift=Math.max(-1.1,Math.min(1.1,camLift+dy*0.006)); // encuadre vertical
   });
-  const endDrag=()=>{dragging=false;lastInteract=performance.now();};
+  let downX=0,downY=0,downT=0;
+  canvas.addEventListener("pointerdown",e=>{downX=e.clientX;downY=e.clientY;downT=performance.now();});
+  const endDrag=e=>{
+    const wasTap=dragging&&e&&Math.hypot(e.clientX-downX,e.clientY-downY)<9
+      &&performance.now()-downT<500;
+    dragging=false;lastInteract=performance.now();
+    if(wasTap&&onGiftTap&&!photoMode){
+      // Toque (no arrastre): ¿qué cajita hay bajo el dedo?
+      const r=canvas.getBoundingClientRect();
+      const ndc=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,
+        -((e.clientY-r.top)/r.height)*2+1);
+      const ray=new THREE.Raycaster();ray.setFromCamera(ndc,camera);
+      const hits=ray.intersectObjects(giftMeshes,true);
+      if(hits.length){
+        let o=hits[0].object;
+        while(o&&o.userData.giftIndex==null)o=o.parent;
+        if(o)onGiftTap(o.userData.giftIndex);
+      }
+    }
+  };
   canvas.addEventListener("pointerup",endDrag);
-  canvas.addEventListener("pointercancel",endDrag);
+  canvas.addEventListener("pointercancel",()=>endDrag(null));
   (function loop(now){
     requestAnimationFrame(loop);
     if(!dragging){
@@ -468,6 +491,10 @@ if(renderer){
     world.rotation.y=rotY;
     camera.position.set(0,3.2+camLift,11.8/camZoom);
     camera.lookAt(0,2.35+camLift*0.55,0);
+    if(highlightHalo&&!reduced){
+      const p=1+Math.sin(now/420)*0.14;highlightHalo.scale.set(p,p,1);
+      highlightHalo.material.emissiveIntensity=1.5+Math.sin(now/420)*0.8;
+    }
     if(starMesh){starMesh.rotation.y=now/1400;
       const p=1+Math.sin(now/500)*0.07;starMesh.scale.setScalar(p);}
     if(lightsGroup)lightsGroup.children.forEach((l,i)=>{
@@ -604,13 +631,19 @@ function buildTree(){
   // cajitas con etiqueta de nombre, en anillo: gira y busca el tuyo
   const names=giftNames.slice(0,30);
   const shown=names.length?names:["Mamá","Carlos","Lucía","Sofía"];
-  giftAngles=[];
+  giftAngles=[];giftMeshes=[];highlightHalo=null;
   shown.forEach((name,i)=>{
     const ring=i<12?0:1,idx=ring?i-12:i,count=ring?Math.min(shown.length-12,18):Math.min(shown.length,12);
     const a=(idx/Math.max(count,1))*Math.PI*2+(ring?.26:0);
     giftAngles[i]=a;
     const r=ring?3.05:2.62;
     const box=giftBox(s.boxes[i%s.boxes.length],names.length?name:null);
+    box.userData.giftIndex=i;
+    // Zona de toque generosa e invisible: tocar la caja (o su etiqueta) cuenta
+    const hit=new THREE.Mesh(new THREE.BoxGeometry(1.25,1.7,1.25),
+      new THREE.MeshBasicMaterial({visible:false}));
+    hit.position.y=.62;box.add(hit);
+    giftMeshes[i]=box;
     box.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
     box.rotation.y=-a+Math.PI/2;
     if(ring)box.scale.setScalar(.82);
@@ -618,6 +651,7 @@ function buildTree(){
       const halo=new THREE.Mesh(new THREE.TorusGeometry(.78,.045,10,40),
         mat("#ffd166",{emissive:"#ffb703",emissiveIntensity:1.6,roughness:.3}));
       halo.rotation.x=Math.PI/2;halo.position.y=.06;box.add(halo);
+      highlightHalo=halo;
       box.scale.multiplyScalar(1.16);
     }
     world.add(box);
@@ -1174,13 +1208,70 @@ function shrinkPhoto(file){
 }
 
 
+/* ---------- Carta-pergamino (sin adornos pegados) ---------- */
+function letterHTML(g,from){
+  return `<article class="letter">
+    <h2>Para ti, ${esc(g.to)}</h2>
+    ${g.thanks?`<p>${esc(g.thanks)}</p>`:""}
+    ${g.anecdote?`<p>${esc(g.anecdote)}</p>`:""}
+    ${g.hope?`<p>${esc(g.hope)}</p>`:""}
+    <p class="from">Con cariño, ${esc(from)}</p>
+    <div class="symbolBlock">
+      <p class="preamble">Nuestro símbolo</p>
+      <canvas id="obj3d" aria-label="Objeto simbólico en 3D girando: ${esc(OBJECTS[g.object]?.n||"")}"></canvas>
+      <p class="objName">${esc(OBJECTS[g.object]?.n||"")}</p>
+      ${OBJECTS[g.object]?.m?`<p class="objMean">${esc(OBJECTS[g.object].m)}</p>`:""}
+    </div>
+    ${g.photo?`<figure class="letterPhoto"><img src="${g.photo}" alt="Foto vuestra">
+      <figcaption>Para que la guardes 💛</figcaption></figure>`:""}
+    <span class="seal" aria-hidden="true">${esc((from||"♥").trim().charAt(0).toUpperCase())}</span>
+  </article>`;
+}
+function showLetter(box,g,from){
+  box.innerHTML=letterHTML(g,from);
+  box.classList.remove("hidden");
+  mountObject($("#obj3d",box),g.object);
+  box.scrollIntoView({behavior:"smooth"});
+}
+/* Regalos de muestra de la landing: tocar cada cajita abre su ejemplo,
+   para que quien llega se haga la idea antes de crear su árbol. */
+const SAMPLE_GIFTS=[
+  {to:"Papá",object:"ancla",
+   thanks:"💛 Gracias por ser mi puerto seguro este año, un año más a mi lado. Tu calma me sostuvo más de lo que imaginas.",
+   anecdote:"😄 Todavía me río de aquella tarde arreglando cosas en casa, entre herramientas y café. Contigo hasta lo roto tiene arreglo.",
+   hope:"🌟 El próximo año quiero más ratos contigo sin prisa. Sigue adelante, que yo sigo a tu lado."},
+  {to:"Mamá",object:"faro",
+   thanks:"💛 Gracias por haber estado este año conmigo, un año más en la vida. Tu compañía hizo los días difíciles más ligeros y los buenos, todavía mejores.",
+   anecdote:"😄 ¿Te acuerdas de aquella tarde que nos reímos hasta que nos dolió la barriga? Todavía me río solo de pensarlo.",
+   hope:"🌟 El próximo año quiero compartir contigo más ratos sin prisa. Sigue adelante, que yo sigo a tu lado. Sigamos juntos."},
+  {to:"Hermana",object:"brujula",
+   thanks:"💛 Gracias por orientarme cuando no veía el camino. Tenerte un año más es de lo mejor que me ha pasado.",
+   anecdote:"😄 Aquella llamada larga que empezó en drama y terminó en carcajadas: eres mi brújula y mi mejor chiste.",
+   hope:"🌟 El próximo año, más planes juntas y menos «a ver si nos vemos». Te quiero."},
+  {to:"Hermano",object:"puente",
+   thanks:"💛 Gracias por estar siempre al otro lado del puente, un año más. Contigo, cruzar lo difícil pesa la mitad.",
+   anecdote:"😄 Todavía cuento aquella aventura en la que casi nos perdemos y acabamos cenando como reyes.",
+   hope:"🌟 El próximo año quiero repetir escapada, pero esta vez con mapa. Sigamos juntos."},
+  {to:"Tía",object:"taza",
+   thanks:"💛 Gracias por tus cafés, tus consejos y tu casa siempre abierta. Un año más contigo es un regalo.",
+   anecdote:"😄 Aquella sobremesa que se alargó hasta la cena: en tu mesa el tiempo vuela y nadie mira el reloj.",
+   hope:"🌟 El próximo año, más cafés y más sobremesas. No cambies nunca."},
+  {to:"Abuela",object:"vela",
+   thanks:"💛 Gracias por tu luz, que no se apaga. Tenerte un año más es el mayor tesoro de la familia.",
+   anecdote:"😄 Tus historias de siempre, contadas como si fuera la primera vez: ojalá heredar tu memoria y tu risa.",
+   hope:"🌟 El próximo año quiero sentarme a tu lado muchas tardes más. Te quiero, abuela."},
+];
+
 /* ---------- Pantalla: crear árbol (raíz) ----------
    Landing lo más básica posible: árbol genérico de muestra girando con
    etiquetas familiares, tu nombre y el botón de crear. El color de las
    lucecitas y los diseños viven dentro, en Diseño del navbar del dueño. */
 function viewHome(){
-  setTree(null,"dorado",["Papá","Mamá","Hermana","Hermano","Tía","Abuela"],"clasico");
+  highlightIdx=-1;
+  setTree(null,"dorado",SAMPLE_GIFTS.map(g=>g.to),"clasico");
+  $("#subtitle").textContent="Toca una cajita del árbol y mira un regalo de ejemplo. Después, crea el tuyo.";
   app.innerHTML=`
+  <div id="sampleBox" class="hidden"></div>
   <section class="card" style="text-align:center">
     <h2>Crea tu propio árbol</h2>
     <p class="hint">Deja regalos-carta bajo tu árbol 3D para tus seres queridos y envía a cada persona su enlace secreto por WhatsApp. Gratis, sin cuentas, en un minuto.</p>
@@ -1189,6 +1280,21 @@ function viewHome(){
     <button class="btn btn-gold" id="create">Crear mi árbol 🎁</button>
     <p class="err hidden" id="err"></p>
   </section>`;
+  onGiftTap=i=>{
+    const g=SAMPLE_GIFTS[i];if(!g)return;
+    confetti();
+    const box=$("#sampleBox");
+    box.classList.remove("hidden");
+    box.innerHTML='<p style="text-align:center"><span class="tag">REGALO DE EJEMPLO</span></p>';
+    const holder=document.createElement("div");box.appendChild(holder);
+    showLetter(holder,g,"quien te quiere");
+    const back=document.createElement("button");
+    back.className="btn btn-ghost";back.id="sampleBack";
+    back.textContent="← Volver al árbol";
+    back.onclick=()=>{box.classList.add("hidden");box.innerHTML="";
+      $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});};
+    box.appendChild(back);
+  };
   $("#name").addEventListener("keydown",e=>{if(e.key==="Enter")$("#create").click();});
   $("#create").onclick=async()=>{
     const name=$("#name").value.trim(),err=$("#err");
@@ -1207,6 +1313,7 @@ function viewHome(){
 
 /* ---------- Pantalla: panel del dueño ---------- */
 async function viewOwner(treeId,owner,isNew,saved=null){
+  onGiftTap=null;highlightIdx=-1;
   app.innerHTML=`<section class="card"><p>Cargando tu árbol… 🎄</p></section>`;
   let tree;
   try{tree=await api(`/api/tree?id=${encodeURIComponent(treeId)}&owner=${encodeURIComponent(owner)}`);}
@@ -1526,7 +1633,10 @@ async function viewOwner(treeId,owner,isNew,saved=null){
 }
 
 
-/* ---------- Pantalla: abrir un regalo ---------- */
+/* ---------- Pantalla: abrir un regalo ----------
+   Llegas al árbol y buscas tu nombre entre las cajitas. Solo tu caja
+   se puede activar desde tu enlace: lleva halo dorado pulsante y al
+   tocarla se abre tu carta. Las demás no revelan nada. */
 async function viewGift(token){
   app.innerHTML=`<section class="card"><p>Buscando tu caja bajo el árbol… 🎄</p></section>`;
   let d;
@@ -1534,16 +1644,22 @@ async function viewGift(token){
   catch(e){app.innerHTML=`<section class="card"><h2>Ups</h2><p class="err">${esc(e.message)}</p>
     <a class="btn btn-gold" href="${rootLink()}">Crea tu propio árbol con tus propios regalos</a></section>`;return;}
   const g=d.gift;
+  const names=(d.names&&d.names.length)?d.names:[g.to];
+  const ownIdx=Math.max(0,Math.min(d.index??names.indexOf(g.to),names.length-1));
+  highlightIdx=ownIdx;
   // El ejemplo es genérico: título universal, sin nombre personal.
-  setTree(g.example?null:d.from,d.color,[g.to],d.style);
+  setTree(g.example?null:d.from,d.color,names,d.style);
   $("#subtitle").textContent=g.example
-    ?"Así se ve un regalo de ejemplo bajo el árbol. Toca la caja para abrirla."
-    :`${g.to}, ${d.from} te ha dejado un regalo bajo su árbol. Gira el árbol y busca tu cajita.`;
+    ?"Así se ve un regalo de ejemplo. Busca el nombre con el halo dorado y toca su caja."
+    :`${g.to}, ${d.from} te ha dejado un regalo bajo su árbol.`;
   app.innerHTML=`
-  <section style="text-align:center">
+  <section class="card" style="text-align:center">
     ${g.example?'<span class="tag">REGALO DE EJEMPLO</span>':""}
-    <button id="giftBox" aria-label="Abrir tu regalo">🎁</button>
-    <p class="sub">Toca la caja para abrirla, ${esc(g.to)}</p>
+    <h2>Busca tu nombre y toca tu caja 🎁</h2>
+    <p class="hint">Gira el árbol con el dedo: tu cajita, <strong>${esc(g.to)}</strong>,
+      lleva un halo dorado que pulsa. Tócala y se abre tu carta.
+      Las demás cajas son para otras personas y no se abren desde tu enlace.</p>
+    <p id="tapStatus" aria-live="polite"></p>
   </section>
   <div id="letterBox" class="hidden"></div>
   <section class="card" style="text-align:center">
@@ -1551,30 +1667,16 @@ async function viewGift(token){
     <p class="hint">Crea tu propio árbol en 3D y deja regalos-carta para tus seres queridos. Gratis, en un minuto.</p>
     <a class="btn btn-gold" href="${rootLink()}">Crea tu propio árbol con tus propios regalos</a>
   </section>`;
-  $("#giftBox").onclick=()=>{
-    confetti();
-    $("#giftBox").textContent=OBJECTS[g.object]?.e||"🎁";
-    const box=$("#letterBox");
-    box.innerHTML=`<article class="letter">
-      <h2>Para ti, ${esc(g.to)}</h2>
-      <div class="ornament" aria-hidden="true">❦ ✦ ❦</div>
-      ${g.thanks?`<p>${esc(g.thanks)}</p>`:""}
-      ${g.anecdote?`<p>${esc(g.anecdote)}</p>`:""}
-      ${g.hope?`<p>${esc(g.hope)}</p>`:""}
-      <p class="from">Con cariño, ${esc(d.from)}</p>
-      <div class="symbolBlock">
-        <p class="preamble">Nuestro símbolo</p>
-        <canvas id="obj3d" aria-label="Objeto simbólico en 3D girando: ${esc(OBJECTS[g.object]?.n||"")}"></canvas>
-        <p class="objName">${esc(OBJECTS[g.object]?.n||"")}</p>
-        ${OBJECTS[g.object]?.m?`<p class="objMean">${esc(OBJECTS[g.object].m)}</p>`:""}
-      </div>
-      ${g.photo?`<figure class="letterPhoto"><img src="${g.photo}" alt="Foto vuestra">
-        <figcaption>Para que la guardes 💛</figcaption></figure>`:""}
-      <span class="seal" aria-hidden="true">${esc((d.from||"♥").trim().charAt(0).toUpperCase())}</span>
-    </article>`;
-    box.classList.remove("hidden");
-    mountObject($("#obj3d"),g.object);
-    box.scrollIntoView({behavior:"smooth"});
+  let opened=false;
+  onGiftTap=i=>{
+    if(i!==ownIdx){
+      $("#tapStatus").textContent=`Ese regalo es para ${names[i]} 💛 Busca tu nombre, ${g.to}, y toca tu caja.`;
+      return;
+    }
+    if(opened){$("#letterBox").scrollIntoView({behavior:"smooth"});return;}
+    opened=true;confetti();
+    $("#tapStatus").textContent=`¡Esa es tu caja, ${g.to}! 🎉`;
+    showLetter($("#letterBox"),g,d.from);
   };
 }
 
@@ -1585,8 +1687,13 @@ async function viewPublicTree(treeId){
   try{tree=await api("/api/tree?id="+encodeURIComponent(treeId));}
   catch(e){app.innerHTML=`<section class="card"><h2>Ups</h2><p class="err">${esc(e.message)}</p>
     <a class="btn btn-gold" href="${rootLink()}">Crea tu propio árbol con tus propios regalos</a></section>`;return;}
+  highlightIdx=-1;
   setTree(tree.name,tree.color,tree.gifts.map(g=>g.to),tree.style);
   $("#subtitle").textContent=`${tree.name} ha dejado regalos bajo su árbol para sus seres queridos.`;
+  onGiftTap=i=>{
+    const st=$("#tapStatus");
+    if(st)st.textContent=`Ese regalo es para ${tree.gifts[i].to} 💛 Su carta se abre solo con el enlace secreto que ${tree.name} le envió.`;
+  };
   app.innerHTML=`
   <section class="card" style="text-align:center">
     <h2>Busca tu nombre en las cajitas</h2>
@@ -1594,6 +1701,7 @@ async function viewPublicTree(treeId){
     ${tree.gifts.length
       ?`<p>${tree.gifts.map(g=>`<span class="tag">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)}</span>`).join(" ")}</p>`
       :`<p class="hint">Todavía no hay cajitas bajo este árbol.</p>`}
+    <p id="tapStatus" aria-live="polite"></p>
   </section>
   <section class="card" style="text-align:center">
     <h2>¿Y tú, a quién quieres sorprender?</h2>

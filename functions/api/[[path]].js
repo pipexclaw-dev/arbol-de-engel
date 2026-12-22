@@ -102,7 +102,8 @@ export async function onRequest(context) {
     if (route === "gift" && method === "GET") {
       const t = url.searchParams.get("token") || "";
       if (t === "ejemplo") {
-        return json({ from: "quien te quiere", color: "dorado", style: "clasico", gift: {
+        return json({ from: "quien te quiere", color: "dorado", style: "clasico",
+          names: ["Papá", "Mamá", "Hermana", "Hermano", "Tía", "Abuela"], index: 1, gift: {
           token: "ejemplo", to: "Mamá", example: true, object: "faro", photo: "",
           thanks: "💛 Gracias por haber estado este año conmigo, un año más en la vida. Tu compañía hizo los días difíciles más ligeros y los buenos, todavía mejores.",
           anecdote: "😄 ¿Te acuerdas de aquella tarde que nos reímos hasta que nos dolió la barriga? Todavía me río solo de pensarlo. (Esto es un ejemplo: tu carta llevará tu anécdota de verdad.)",
@@ -115,7 +116,12 @@ export async function onRequest(context) {
       const tree = await getTree(env, ref.treeId);
       const gift = tree?.gifts.find((g) => g.token === t);
       if (!tree || !gift) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
-      return json({ from: tree.name, color: tree.color, style: tree.style || "clasico", gift: publicGift(gift) });
+      // Solo nombres de las cajitas (ya públicos en el árbol) y cuál es la
+      // tuya: sin tokens ni contenido de las demás cartas.
+      return json({ from: tree.name, color: tree.color, style: tree.style || "clasico",
+        names: tree.gifts.map((x) => x.to),
+        index: tree.gifts.findIndex((x) => x.token === t),
+        gift: publicGift(gift) });
     }
     if (route === "gift" && (method === "POST" || method === "PUT" || method === "DELETE")) {
       const body = method === "DELETE" ? {} : await request.json().catch(() => ({}));
