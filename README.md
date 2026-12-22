@@ -10,8 +10,28 @@ regalos-carta bajo él para sus seres queridos y envía a cada uno su enlace
 secreto por WhatsApp. Gratis, sin cuentas, ligero y pensado para móvil.
 
 > **Un mensaje puede cambiarlo todo.**
-> Abraza en palabras a los tuyos, a quienes estuvieron ahí y a los que hoy
+> Abraza con palabras a los tuyos, a quienes estuvieron ahí y a los que hoy
 > están lejos.
+
+## 🎄 ALFA v0.1.0 — 22/12/2026
+
+Primer alfa declarado por ENGEL tras construir e iterar la app en un día
+(tag `v0.1.0-alpha`). Incluye:
+
+- Árbol 3D giratorio (three.js) con cajitas y etiquetas de nombres;
+  landing genérica emotiva con regalos de ejemplo tocables.
+- Crear árbol sin cuentas (llave secreta de dueño), crear/editar/eliminar
+  regalos-carta con foto, 20 objetos 3D simbólicos y pergamino cursiva.
+- Enlace único por regalo: buscar tu nombre, solo tu caja se abre, y
+  solo desde el 25 de diciembre (validado en servidor); registro de
+  apertura 👀/⏳ para el dueño.
+- 8 estilos de árbol gratis, fondos (casa, montaña, Belén, foto propia),
+  cuadro del dueño, colores de luces, música «Felices Faltan».
+- Compartir: foto real del árbol, vídeo de 2 vueltas (~20 s) con música,
+  nombres ocultables selectivamente y visibilidad por destinatario.
+- Navbar del dueño con Inicio, Regalos, Diseño, + central, Compartir,
+  Llave e Info con sugerencias; dashboard `/admin` protegido.
+- Cloudflare Pages + KV, pruebas solo en local, modo rápido de iteración.
 
 ## URLs importantes
 
