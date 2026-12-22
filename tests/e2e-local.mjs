@@ -9,10 +9,14 @@ import fs from "node:fs";
 import { onRequest } from "../functions/api/[[path]].js";
 if (process.env.BASE_URL) throw new Error("BASE_URL prohibido: el e2e es local, no contra producción");
 const kvMem = new Map();
-const envLocal = { KV: {
+const envLocal = { ADMIN_KEY: "clave-local-prueba", KV: {
   get: async k => kvMem.has(k) ? kvMem.get(k) : null,
   put: async (k, v) => { kvMem.set(k, v); },
   delete: async k => { kvMem.delete(k); },
+  list: async ({ prefix = "" } = {}) => ({
+    keys: [...kvMem.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })),
+    list_complete: true,
+  }),
 } };
 const exe = fs.readdirSync(process.env.HOME + "/.cache/ms-playwright")
   .filter(d => d.startsWith("chromium")).sort().pop();
@@ -24,6 +28,7 @@ const log = (ok, msg) => { console.log((ok ? "✅ " : "❌ ") + msg); if (!ok) p
 // Todo en local: página estática + API real con KV en memoria.
 import http from "node:http";
 const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url));
+const adminHtml = fs.readFileSync(new URL("../admin.html", import.meta.url));
 const ogPng = fs.readFileSync(new URL("../og.png", import.meta.url));
 const musicaMp3 = fs.readFileSync(new URL("../musica.mp3", import.meta.url));
 const threeJs = fs.readFileSync(new URL("../vendor/three.module.min.js", import.meta.url));
@@ -33,7 +38,8 @@ const server = http.createServer(async (req, res) => {
     const body = Buffer.concat(chunks);
     const request = new Request("http://127.0.0.1" + req.url, {
       method: req.method,
-      headers: { "content-type": req.headers["content-type"] || "application/json" },
+      headers: { "content-type": req.headers["content-type"] || "application/json",
+        ...(req.headers["x-admin-key"] ? { "x-admin-key": req.headers["x-admin-key"] } : {}) },
       body: ["GET", "HEAD"].includes(req.method) ? undefined : body,
     });
     const r = await onRequest({ request, env: envLocal });
@@ -47,6 +53,9 @@ const server = http.createServer(async (req, res) => {
   if (req.url.startsWith("/vendor/")) { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(threeJs); }
   if (req.url.startsWith("/og.png")) { res.writeHead(200, { "content-type": "image/png" }); return res.end(ogPng); }
   if (req.url.startsWith("/musica.mp3")) { res.writeHead(200, { "content-type": "audio/mpeg" }); return res.end(musicaMp3); }
+  if (req.url.startsWith("/admin")) {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(adminHtml);
+  }
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(indexHtml);
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
@@ -1048,6 +1057,59 @@ await page.waitForFunction(() => {
 log(true, "regalo eliminado del panel (queda el de Otra Persona)");
 await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
 log((await p2.locator("body").innerText()).includes("no existe o fue eliminado"), "enlace eliminado ya no abre");
+
+
+// Home emotivo + plantilla de compartir + dashboard admin (solo local)
+{
+  const ph = await (await browser.newContext()).newPage();
+  await ph.goto(LOCAL + "/", { waitUntil: "networkidle" });
+  const homeTxt = await ph.locator("body").innerText();
+  log(homeTxt.includes("Un mensaje puede cambiarlo todo.") &&
+      homeTxt.includes("Abraza en palabras a los tuyos, a quienes estuvieron ahí y a los que hoy están lejos.") &&
+      homeTxt.includes("Crear mi árbol"),
+    "home: titular y subtítulo emotivos con botón Crear mi árbol");
+  const html = indexHtml.toString();
+  log(html.includes("🎄🌟 *Hola ${g.to}* 🌟🎄") &&
+      html.includes("Te he dejado un regalo en mi árbol para mis seres queridos 🕯️🎁") &&
+      html.includes("💝 Descúbrelo aquí:"),
+    "plantilla de compartir regalo exacta de ENGEL en el código");
+  await ph.close();
+
+  const noKey = await fetch(LOCAL + "/api/admin");
+  const badKey = await fetch(LOCAL + "/api/admin", { headers: { "x-admin-key": "mala" } });
+  log(noKey.status === 401 && badKey.status === 401,
+    "admin: sin clave o con clave mala no entra (401, sin datos)");
+  const okRes = await fetch(LOCAL + "/api/admin", { headers: { "x-admin-key": "clave-local-prueba" } });
+  const adminData = await okRes.json();
+  log(okRes.status === 200 && adminData.counters.trees >= 1 && adminData.counters.gifts >= 1 &&
+      adminData.trees.some(t => t.gifts.length >= 1),
+    "admin: con clave lista árboles, regalos y contadores (" +
+    adminData.counters.trees + " árboles, " + adminData.counters.gifts + " regalos)");
+
+  const pa = await (await browser.newContext()).newPage();
+  await pa.goto(LOCAL + "/admin", { waitUntil: "networkidle" });
+  await pa.fill("#key", "clave-local-prueba");
+  await pa.click("#enter");
+  await pa.waitForSelector("#counters .counter", { timeout: 5000 });
+  log((await pa.locator("#counters").innerText()).includes("árboles"),
+    "admin: la página /admin entra con clave y muestra contadores");
+  await pa.close();
+
+  // Borrar desde admin un árbol de usar y tirar creado en local
+  const mk = await (await fetch(LOCAL + "/api/tree", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Borrable Admin" }) })).json();
+  await fetch(LOCAL + "/api/gift", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ treeId: mk.treeId, owner: mk.owner, to: "Nadie",
+      thanks: "gracias", object: "taza" }) });
+  const del = await fetch(LOCAL + "/api/admin?treeId=" + mk.treeId,
+    { method: "DELETE", headers: { "x-admin-key": "clave-local-prueba" } });
+  const after = await (await fetch(LOCAL + "/api/admin",
+    { headers: { "x-admin-key": "clave-local-prueba" } })).json();
+  log(del.status === 200 && !after.trees.some(t => t.id === mk.treeId),
+    "admin: eliminar árbol borra también sus regalos");
+}
 
 await browser.close(); server.close();
 console.log(process.exitCode ? "RESULTADO: ROJO" : "RESULTADO: VERDE");

@@ -84,6 +84,48 @@ function giftFromBody(body, prev, tree) {
   };
 }
 
+
+/* ---------- Administración (solo ENGEL) ----------
+   Protegida en servidor con la clave secreta ADMIN_KEY (variable
+   secreta de Cloudflare Pages, nunca en el repo). Sin clave o con
+   clave mala: 401 y no sale ningún dato. */
+function adminOk(request, env) {
+  const key = env.ADMIN_KEY || "";
+  const given = request.headers.get("x-admin-key") || "";
+  if (!key || given.length !== key.length) return false;
+  let diff = 0;
+  for (let i = 0; i < key.length; i++) diff |= key.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
+}
+async function allTrees(env) {
+  const trees = [];
+  let cursor;
+  do {
+    const page = await env.KV.list({ prefix: "tree:", cursor });
+    for (const k of page.keys) {
+      const raw = await env.KV.get(k.name);
+      if (raw) { try { trees.push(JSON.parse(raw)); } catch {} }
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return trees.sort((a, b) => (b.created || 0) - (a.created || 0));
+}
+function adminTree(tree) {
+  return {
+    id: tree.id, name: tree.name, created: tree.created || null,
+    color: tree.color, style: tree.style || "clasico",
+    background: tree.background || "minimal",
+    ownedStyles: tree.ownedStyles || ["clasico"],
+    hasBackgroundPhoto: !!tree.backgroundPhoto, hasOwnerPhoto: !!tree.ownerPhoto,
+    gifts: (tree.gifts || []).map((g) => ({
+      token: g.token, to: g.to, object: g.object, example: !!g.example,
+      hideName: !!g.hideName, hasPhoto: !!g.photo,
+      hiddenCount: Array.isArray(g.hiddenNames) ? g.hiddenNames.length : 0,
+      thanks: g.thanks, anecdote: g.anecdote, hope: g.hope,
+    })),
+  };
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -226,6 +268,35 @@ export async function onRequest(context) {
       tree.gifts[idx] = gift;
       await saveTree(env, tree);
       return json({ gift: ownerGift(gift), gifts: tree.gifts.map(ownerGift) });
+    }
+    if (route === "admin") {
+      if (!env.ADMIN_KEY) return json({ error: "Administración no configurada." }, 503);
+      if (!adminOk(request, env)) return json({ error: "Clave incorrecta." }, 401);
+      if (method === "GET") {
+        const trees = await allTrees(env);
+        const gifts = trees.reduce((n, t) => n + (t.gifts || []).length, 0);
+        const photos = trees.reduce((n, t) => n + (t.gifts || []).filter((g) => g.photo).length, 0);
+        return json({ counters: { trees: trees.length, gifts, photos },
+          trees: trees.map(adminTree) });
+      }
+      if (method === "DELETE") {
+        const treeId = url.searchParams.get("treeId") || "";
+        const giftToken = url.searchParams.get("gift") || "";
+        const tree = await getTree(env, treeId);
+        if (!tree) return json({ error: "Ese árbol no existe." }, 404);
+        if (giftToken) {
+          const before = tree.gifts.length;
+          tree.gifts = tree.gifts.filter((g) => g.token !== giftToken);
+          if (tree.gifts.length === before) return json({ error: "Ese regalo no existe." }, 404);
+          await saveTree(env, tree);
+          await env.KV.delete("gift:" + giftToken);
+          return json({ ok: true, deleted: "gift" });
+        }
+        for (const g of tree.gifts || []) await env.KV.delete("gift:" + g.token);
+        await env.KV.delete("tree:" + tree.id);
+        return json({ ok: true, deleted: "tree" });
+      }
+      return json({ error: "Método no permitido." }, 405);
     }
     return json({ error: "Ruta no encontrada." }, 404);
   } catch (e) {

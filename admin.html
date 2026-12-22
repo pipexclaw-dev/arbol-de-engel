@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Administración · Mi árbol</title>
+<style>
+:root{--bg:#050f1f;--card:#0e2a4a;--ink:#fff7e8;--muted:#c9d8ea;--gold:#e8b64c;--gold2:#ffd98a;--line:#ffffff26;--red:#e05252}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(130% 80% at 50% 0%,#0a1f3a,var(--bg) 72%);color:var(--ink);min-height:100dvh}
+main{max-width:820px;margin:0 auto;padding:24px 16px 64px}
+h1{font-family:Georgia,serif;color:var(--gold2);text-align:center;margin:.2em 0}
+.sub{text-align:center;color:var(--muted);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:14px 0}
+input[type=password],input[type=search]{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+  background:#081c31;color:var(--ink);font-size:1rem;margin:8px 0}
+.btn{display:inline-block;border:0;border-radius:999px;padding:12px 20px;font-size:1rem;font-weight:700;cursor:pointer}
+.btn-gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#4a2f00}
+.btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn-danger{background:transparent;color:#ff9a9a;border:1px solid var(--red);padding:8px 14px;font-size:.9rem}
+.err{color:#ff9a9a}.hint{color:var(--muted);font-size:.92rem}
+.counters{display:flex;gap:12px;flex-wrap:wrap}
+.counter{flex:1;min-width:120px;text-align:center;background:#081c31;border:1px solid var(--line);border-radius:16px;padding:14px}
+.counter b{display:block;font-size:1.8rem;color:var(--gold2)}
+.tree-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tree-head h2{margin:0;font-family:Georgia,serif;color:var(--gold2)}
+.gift{border-top:1px solid var(--line);padding:10px 0}
+.gift-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+details summary{cursor:pointer;color:var(--muted);font-size:.92rem;margin-top:4px}
+.letter{white-space:pre-wrap;background:#081c31;border-radius:12px;padding:12px;margin-top:8px;line-height:1.5}
+.hidden{display:none}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;max-width:420px;width:100%;text-align:center}
+.row{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+a{color:var(--gold2)}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎄 Administración</h1>
+  <p class="sub">Árboles y regalos de <a href="/">miarbol.pages.dev</a> · solo para ti, ENGEL</p>
+
+  <section class="card" id="loginBox">
+    <label for="key">Tu clave de administración</label>
+    <input type="password" id="key" autocomplete="current-password" placeholder="Pega tu clave secreta">
+    <button class="btn btn-gold" id="enter">Entrar</button>
+    <p class="err hidden" id="loginErr"></p>
+    <p class="hint">La clave se guarda solo en esta pestaña (sessionStorage) y viaja en la cabecera de cada petición; la API la comprueba en el servidor.</p>
+  </section>
+
+  <section id="panel" class="hidden">
+    <div class="counters" id="counters"></div>
+    <input type="search" id="search" placeholder="🔎 Buscar por nombre del árbol o de la persona…">
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn btn-ghost" id="reload">↻ Actualizar</button>
+      <button class="btn btn-ghost" id="logout">Salir</button>
+    </div>
+    <p class="hint" id="status"></p>
+    <div id="trees"></div>
+  </section>
+</main>
+<div id="modalRoot"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let KEY=sessionStorage.getItem("arbolAdminKey")||"";
+let DATA=null;
+async function api(path,opts={}){
+  const r=await fetch(path,{...opts,headers:{"x-admin-key":KEY,...(opts.headers||{})}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||"Algo falló.");
+  return d;
+}
+function confirmSheet(title,msg,yes){
+  return new Promise(res=>{
+    const root=$("#modalRoot");
+    root.innerHTML=`<div class="modal" role="alertdialog" aria-modal="true">
+      <div class="sheet"><h2>${esc(title)}</h2><p class="hint">${esc(msg)}</p>
+      <div class="row"><button class="btn btn-ghost" id="cNo">No, conservarlo</button>
+      <button class="btn btn-danger" id="cYes" style="padding:12px 20px;font-size:1rem">${esc(yes)}</button></div>
+      </div></div>`;
+    const close=v=>{root.innerHTML="";res(v);};
+    root.querySelector("#cNo").onclick=()=>close(false);
+    root.querySelector("#cYes").onclick=()=>close(true);
+    root.querySelector(".modal").addEventListener("click",e=>{if(e.target.classList.contains("modal"))close(false);});
+  });
+}
+function render(){
+  const q=($("#search").value||"").toLowerCase().trim();
+  const c=DATA.counters;
+  $("#counters").innerHTML=`
+    <div class="counter"><b>${c.trees}</b>árboles</div>
+    <div class="counter"><b>${c.gifts}</b>regalos</div>
+    <div class="counter"><b>${c.photos}</b>regalos con foto</div>`;
+  const trees=DATA.trees.filter(t=>!q||t.name.toLowerCase().includes(q)
+    ||t.gifts.some(g=>g.to.toLowerCase().includes(q)));
+  $("#status").textContent=trees.length?`Mostrando ${trees.length} de ${c.trees} árboles.`:"Sin resultados.";
+  $("#trees").innerHTML=trees.map(t=>`
+  <section class="card">
+    <div class="tree-head">
+      <h2>🎄 ${esc(t.name)}</h2>
+      <button class="btn btn-danger" data-del-tree="${esc(t.id)}" data-name="${esc(t.name)}">Eliminar árbol</button>
+    </div>
+    <p class="hint">Creado: ${t.created?new Date(t.created).toLocaleString("es-ES"):"—"} ·
+      estilo ${esc(t.style)} · fondo ${esc(t.background)} · luces ${esc(t.color)} ·
+      ${t.gifts.length} regalo(s)${t.hasOwnerPhoto?" · con cuadro":""}${t.hasBackgroundPhoto?" · fondo foto propia":""}<br>
+      <a href="/?arbol=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Ver árbol público</a></p>
+    ${t.gifts.map(g=>`
+    <div class="gift">
+      <div class="gift-head">
+        <b>🎁 ${esc(g.to)}</b>
+        <span>
+          <a href="/?regalo=${encodeURIComponent(g.token)}" target="_blank" rel="noopener">Abrir</a>
+          <button class="btn btn-danger" data-del-gift="${esc(g.token)}" data-tree="${esc(t.id)}" data-name="${esc(g.to)}">Eliminar</button>
+        </span>
+      </div>
+      <p class="hint">objeto ${esc(g.object)}${g.hasPhoto?" · con foto":""}${g.hideName?" · 🙈 nombre oculto":""}${g.hiddenCount?` · no ve ${g.hiddenCount} nombre(s)`:""}${g.example?" · ejemplo":""}</p>
+      <details><summary>Ver la carta</summary>
+        <div class="letter">${esc([g.thanks,g.anecdote,g.hope].filter(Boolean).join("\n\n"))}</div>
+      </details>
+    </div>`).join("")||'<p class="hint">Sin regalos todavía.</p>'}
+  </section>`).join("");
+}
+async function load(){
+  DATA=await api("/api/admin");
+  $("#loginBox").classList.add("hidden");
+  $("#panel").classList.remove("hidden");
+  render();
+}
+$("#enter").onclick=async()=>{
+  KEY=$("#key").value.trim();
+  const err=$("#loginErr");err.classList.add("hidden");
+  try{await load();sessionStorage.setItem("arbolAdminKey",KEY);}
+  catch(e){err.textContent=e.message;err.classList.remove("hidden");}
+};
+$("#key").addEventListener("keydown",e=>{if(e.key==="Enter")$("#enter").click();});
+$("#search").addEventListener("input",render);
+$("#reload").onclick=()=>load().catch(e=>{$("#status").textContent=e.message;});
+$("#logout").onclick=()=>{KEY="";sessionStorage.removeItem("arbolAdminKey");location.reload();};
+document.addEventListener("click",async e=>{
+  const dt=e.target.closest("[data-del-tree]"),dg=e.target.closest("[data-del-gift]");
+  try{
+    if(dt){
+      if(!await confirmSheet(`¿Eliminar el árbol de ${dt.dataset.name}?`,
+        "Se borran el árbol y todos sus regalos. Sus enlaces dejarán de funcionar. No se puede deshacer.",
+        "Sí, eliminar árbol"))return;
+      await api("/api/admin?treeId="+encodeURIComponent(dt.dataset.delTree),{method:"DELETE"});
+      await load();
+    }
+    if(dg){
+      if(!await confirmSheet(`¿Eliminar el regalo para ${dg.dataset.name}?`,
+        "Su enlace dejará de funcionar. No se puede deshacer.","Sí, eliminar regalo"))return;
+      await api("/api/admin?treeId="+encodeURIComponent(dg.dataset.tree)
+        +"&gift="+encodeURIComponent(dg.dataset.delGift),{method:"DELETE"});
+      await load();
+    }
+  }catch(err){$("#status").textContent=err.message;}
+});
+if(KEY)load().catch(()=>{KEY="";sessionStorage.removeItem("arbolAdminKey");});
+</script>
+</body>
+</html>
