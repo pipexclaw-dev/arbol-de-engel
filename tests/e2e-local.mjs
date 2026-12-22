@@ -9,7 +9,9 @@ import fs from "node:fs";
 import { onRequest } from "../functions/api/[[path]].js";
 if (process.env.BASE_URL) throw new Error("BASE_URL prohibido: el e2e es local, no contra producción");
 const kvMem = new Map();
-const envLocal = { ADMIN_KEY: "clave-local-prueba", KV: {
+// Fecha simulada 25/12: los flujos de apertura del destinatario abren
+// (antes del 25 la carta está bloqueada en servidor, ver bloque final).
+const envLocal = { ADMIN_KEY: "clave-local-prueba", FAKE_NOW: Date.UTC(2026, 11, 25, 10, 0), KV: {
   get: async k => kvMem.has(k) ? kvMem.get(k) : null,
   put: async (k, v) => { kvMem.set(k, v); },
   delete: async k => { kvMem.delete(k); },
@@ -1154,6 +1156,40 @@ log((await p2.locator("body").innerText()).includes("no existe o fue eliminado")
   log(await ph2.locator("#shareHome").isVisible(),
     "home: icono pequeño de compartir");
   await ph2.close();
+
+  // Candado 25/12 + orden navbar (22/12 noche, pedido de ENGEL)
+  envLocal.FAKE_NOW = Date.UTC(2026, 11, 22, 11, 0); // 22 dic Madrid
+  const lk = await (await fetch(LOCAL + "/api/tree", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Candado" }) })).json();
+  const lg = await (await fetch(LOCAL + "/api/gift", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ treeId: lk.treeId, owner: lk.owner, to: "Lucía",
+      thanks: "SECRETO 25", object: "faro" }) })).json();
+  const before = await (await fetch(LOCAL + "/api/gift?token=" +
+    encodeURIComponent(lg.gift.token))).json();
+  const tryOpen = await (await fetch(LOCAL + "/api/open", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: lg.gift.token }) })).json();
+  log(before.gift.locked === true && !JSON.stringify(before).includes("SECRETO 25") &&
+    tryOpen.locked === true && tryOpen.openedAt === null,
+    "antes del 25: carta bloqueada en servidor e intento no marca visto");
+  envLocal.FAKE_NOW = Date.UTC(2026, 11, 24, 23, 30); // 25 dic 00:30 Madrid
+  const after25 = await (await fetch(LOCAL + "/api/gift?token=" +
+    encodeURIComponent(lg.gift.token))).json();
+  const open25 = await (await fetch(LOCAL + "/api/open", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ token: lg.gift.token }) })).json();
+  log(after25.gift.locked === false && after25.gift.thanks.includes("SECRETO 25") &&
+    !!open25.openedAt, "desde el 25 (Madrid): se abre y marca 👀 ABIERTO");
+  const pNav = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await pNav.goto(`${LOCAL}/?arbol=${lk.treeId}&llave=${lk.owner}`);
+  await pNav.waitForSelector("#ownerNav");
+  const navOrder = await pNav.$$eval("#ownerNav button", bs => bs.map(b => b.id));
+  log(JSON.stringify(navOrder) === JSON.stringify(
+    ["navHome", "navGifts", "navStyle", "navAdd", "navShare", "navKey", "navInfo"]),
+    "navbar: Inicio · Regalos · Diseño · + centro · Compartir · Llave · Info");
+  await pNav.close();
 }
 
 await browser.close(); server.close();

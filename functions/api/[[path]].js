@@ -30,6 +30,32 @@ function cleanPhoto(v) {
   if (!v) return ""; // quitar
   return v.startsWith("data:image/") && v.length <= MAX_PHOTO ? v : null; // null = inválida
 }
+/* Apertura solo desde el 25 de diciembre (hora de España), validado en
+   servidor: cambiar la fecha del móvil no salta el candado. Un regalo
+   creado en temporada (octubre–24 dic) se abre el 25/12 de ese año a
+   las 00:00 de Madrid (= 24/12 23:00 UTC, en invierno es UTC+1).
+   Creado el 25–31 dic o fuera de temporada: se abre al momento.
+   Ya abierto una vez, abierto para siempre. */
+function nowMs(env) { return env.FAKE_NOW ? Number(env.FAKE_NOW) : Date.now(); }
+function madridParts(ts) {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid",
+    year: "numeric", month: "numeric", day: "numeric" }).formatToParts(ts);
+  const o = {}; for (const x of p) o[x.type] = Number(x.value);
+  return o;
+}
+function unlockAtFor(gift, tree) {
+  if (gift.openedAt || gift.example) return 0;
+  const created = gift.created || tree?.created || 0;
+  if (!created) return 0;
+  const p = madridParts(created);
+  if (p.month === 10 || p.month === 11 || (p.month === 12 && p.day < 25))
+    return Date.UTC(p.year, 11, 24, 23, 0, 0); // 25/12 00:00 Madrid
+  return created;
+}
+function giftLocked(env, gift, tree) {
+  const unlockAt = unlockAtFor(gift, tree);
+  return { locked: nowMs(env) < unlockAt, unlockAt };
+}
 function lookOf(tree) {
   return {
     background: BACKGROUNDS.includes(tree.background) ? tree.background : "minimal",
@@ -55,11 +81,11 @@ function publicGift(g) {
     hideName: !!g.hideName,
   };
 }
-function ownerGift(g) {
+function ownerGift(env, g, tree) {
   // Solo para el dueño con su llave: incluye qué nombres no puede ver
   // ese destinatario (tokens de otros regalos de su propio árbol).
   return { ...publicGift(g), hiddenNames: Array.isArray(g.hiddenNames) ? g.hiddenNames : [],
-    openedAt: g.openedAt || null };
+    openedAt: g.openedAt || null, ...giftLocked(env, g, tree) };
 }
 function cleanHiddenNames(body, prev, tree) {
   const raw = Array.isArray(body.hiddenNames) ? body.hiddenNames
@@ -117,7 +143,7 @@ async function allTrees(env) {
   } while (cursor);
   return trees.sort((a, b) => (b.created || 0) - (a.created || 0));
 }
-function adminTree(tree) {
+function adminTree(env, tree) {
   return {
     id: tree.id, name: tree.name, created: tree.created || null,
     color: tree.color, style: tree.style || "clasico",
@@ -128,7 +154,7 @@ function adminTree(tree) {
       token: g.token, to: g.to, object: g.object, example: !!g.example,
       hideName: !!g.hideName, hasPhoto: !!g.photo,
       hiddenCount: Array.isArray(g.hiddenNames) ? g.hiddenNames.length : 0,
-      openedAt: g.openedAt || null,
+      openedAt: g.openedAt || null, ...giftLocked(env, g, tree),
       thanks: g.thanks, anecdote: g.anecdote, hope: g.hope,
     })),
   };
@@ -181,7 +207,7 @@ export async function onRequest(context) {
       return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico",
         ...lookOf(tree),
         ownedStyles: [...new Set(["clasico", ...(tree.ownedStyles || []), tree.style || "clasico"])],
-        gifts: tree.gifts.map(ownerGift) });
+        gifts: tree.gifts.map((g) => ownerGift(env, g, tree)) });
     }
     if (route === "tree" && method === "PUT") {
       const body = await request.json().catch(() => ({}));
@@ -237,12 +263,18 @@ export async function onRequest(context) {
       // destinatario (hiddenNames) también salen «Para ti» en su vista:
       // nunca recibe esos nombres. Su propio nombre, siempre visible.
       const hiddenForMe = new Set(Array.isArray(gift.hiddenNames) ? gift.hiddenNames : []);
+      const { locked, unlockAt } = giftLocked(env, gift, tree);
       return json({ from: tree.name, color: tree.color, style: tree.style || "clasico",
         ...lookOf(tree),
         names: tree.gifts.map((x) => x.token === t ? x.to
           : (x.hideName || hiddenForMe.has(x.token)) ? "Para ti" : x.to),
         index: tree.gifts.findIndex((x) => x.token === t),
-        gift: publicGift(gift) });
+        // Antes del 25/12 el contenido de la carta ni siquiera sale del
+        // servidor: no hay forma de leerla cambiando la fecha del móvil.
+        gift: locked
+          ? { token: gift.token, to: gift.to, object: gift.object,
+              example: false, hideName: !!gift.hideName, locked: true, unlockAt }
+          : { ...publicGift(gift), locked: false, unlockAt } });
     }
     if (route === "open" && method === "POST") {
       // Registro de apertura: el cliente lo llama SOLO cuando el
@@ -261,8 +293,11 @@ export async function onRequest(context) {
       }
       const gift = tree?.gifts.find((g) => g.token === t);
       if (!tree || !gift) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
+      const { locked, unlockAt } = giftLocked(env, gift, tree);
+      // Intento antes del 25/12: NO cuenta como visto, no escribe nada.
+      if (locked) return json({ ok: false, locked: true, unlockAt, openedAt: null });
       if (!gift.openedAt) {
-        gift.openedAt = Date.now();
+        gift.openedAt = nowMs(env);
         await saveTree(env, tree);
       }
       return json({ ok: true, openedAt: gift.openedAt });
@@ -281,7 +316,7 @@ export async function onRequest(context) {
         if (tree.gifts.length === before) return json({ error: "Ese regalo no existe." }, 404);
         await saveTree(env, tree);
         await env.KV.delete("gift:" + t);
-        return json({ ok: true, gifts: tree.gifts.map(ownerGift) });
+        return json({ ok: true, gifts: tree.gifts.map((g) => ownerGift(env, g, tree)) });
       }
       if (method === "POST") {
         if (tree.gifts.length >= MAX_GIFTS)
@@ -291,7 +326,7 @@ export async function onRequest(context) {
         if (!gift.to) return json({ error: "Pon el nombre de la persona." }, 400);
         tree.gifts.push(gift);
         await saveTree(env, tree); // 1 escritura: el token ya lleva el árbol
-        return json({ gift: ownerGift(gift), gifts: tree.gifts.map(ownerGift) });
+        return json({ gift: ownerGift(env, gift, tree), gifts: tree.gifts.map((g) => ownerGift(env, g, tree)) });
       }
       // PUT: editar
       const idx = tree.gifts.findIndex((g) => g.token === body.token);
@@ -301,7 +336,7 @@ export async function onRequest(context) {
       if (!gift.to) return json({ error: "Pon el nombre de la persona." }, 400);
       tree.gifts[idx] = gift;
       await saveTree(env, tree);
-      return json({ gift: ownerGift(gift), gifts: tree.gifts.map(ownerGift) });
+      return json({ gift: ownerGift(env, gift, tree), gifts: tree.gifts.map((g) => ownerGift(env, g, tree)) });
     }
     if (route === "suggest" && method === "POST") {
       // Sugerencias/saludos al equipo creador (hoja Info del navbar).
@@ -356,7 +391,7 @@ export async function onRequest(context) {
           usage: { treesToday, giftsToday, openedToday, suggToday, writesEst, writesLimit: 1000,
             writesPct: Math.round(writesEst / 10),
             alert: writesEst >= 800 ? "rojo" : writesEst >= 500 ? "ambar" : "verde" },
-          suggestions, trees: trees.map(adminTree) });
+          suggestions, trees: trees.map((t) => adminTree(env, t)) });
       }
       if (method === "DELETE") {
         const suggId = url.searchParams.get("sugg") || "";

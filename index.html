@@ -2158,11 +2158,11 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   <nav id="ownerNav" aria-label="Tu árbol">
     <button type="button" id="navHome" aria-label="Inicio: vista limpia de mi árbol">${ICON.home}<span>Inicio</span></button>
     <button type="button" id="navGifts" aria-pressed="false">${ICON.gift}<span>Regalos</span></button>
-    <button type="button" id="navAdd" aria-label="Crear un regalo nuevo"><span class="plus">${ICON.plus}</span><span class="lbl">Crear</span></button>
     <button type="button" id="navStyle" aria-pressed="false">${ICON.style}<span>Diseño</span></button>
+    <button type="button" id="navAdd" aria-label="Crear un regalo nuevo"><span class="plus">${ICON.plus}</span><span class="lbl">Crear</span></button>
     <button type="button" id="navShare" aria-pressed="false">${ICON.share}<span>Compartir</span></button>
-    <button type="button" id="navInfo" aria-pressed="false">${ICON.info}<span>Info</span></button>
     <button type="button" id="navKey" aria-haspopup="dialog">${ICON.key}<span>Llave</span></button>
+    <button type="button" id="navInfo" aria-pressed="false">${ICON.info}<span>Info</span></button>
   </nav>`;
   /* Hojas del navbar: una abierta cada vez, volver fácil */
   const sheets={gifts:$("#giftSection"),style:$("#styleSection"),share:$("#shareSection"),info:$("#infoSection")};
@@ -2242,8 +2242,8 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       gifts.map(g=>!!g.openedAt));
     listEl.innerHTML=gifts.length?gifts.map(g=>`
       <div class="gift-item">
-        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}${g.openedAt?`<span class="tag open" title="Lo abrió el ${esc(fmtOpened(g.openedAt))}">👀 ABIERTO</span>`:'<span class="tag closed">⏳ SIN ABRIR</span>'}${g.hiddenNames?.length?`<span class="tag" title="No verá: ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}">👁️ NO VE ${g.hiddenNames.length}</span>`:""}
-          <small>${OBJECTS[g.object]?.n||""} · ${g.openedAt?`👀 lo abrió el ${esc(fmtOpened(g.openedAt))}`:"⏳ todavía no lo ha abierto"} · ${g.hideName?"en el árbol su caja dice «Para ti»":"enlace secreto listo para enviar"}${g.hiddenNames?.length?` · no verá a ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}`:""}</small></div>
+        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}${g.openedAt?`<span class="tag open" title="Lo abrió el ${esc(fmtOpened(g.openedAt))}">👀 ABIERTO</span>`:g.locked?'<span class="tag closed">🔒 SE ABRE EL 25 DIC</span>':'<span class="tag closed">⏳ SIN ABRIR</span>'}${g.hiddenNames?.length?`<span class="tag" title="No verá: ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}">👁️ NO VE ${g.hiddenNames.length}</span>`:""}
+          <small>${OBJECTS[g.object]?.n||""} · ${g.openedAt?`👀 lo abrió el ${esc(fmtOpened(g.openedAt))}`:g.locked?"🔒 se abre el 25 de diciembre":"⏳ todavía no lo ha abierto"} · ${g.hideName?"en el árbol su caja dice «Para ti»":"enlace secreto listo para enviar"}${g.hiddenNames?.length?` · no verá a ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}`:""}</small></div>
         <button class="mini" data-act="view" data-t="${g.token}">Ver</button>
         <button class="mini" data-act="send" data-t="${g.token}">Enviar</button>
         <button class="mini" data-act="edit" data-t="${g.token}">Editar</button>
@@ -2594,7 +2594,9 @@ async function viewGift(token){
     <p class="hint">Gira el árbol con el dedo: tu cajita${names[ownIdx]!==g.to
       ?`, con la etiqueta <strong>«${esc(names[ownIdx])}»</strong>,`
       :`, <strong>${esc(g.to)}</strong>,`}
-      lleva un halo dorado que pulsa. Tócala y se abre tu carta.
+      lleva un halo dorado que pulsa. ${g.locked
+      ?"Tu carta se abre el <strong>25 de diciembre</strong> 🎄"
+      :"Tócala y se abre tu carta."}
       Las demás cajas son para otras personas y no se abren desde tu enlace.</p>
     <p id="tapStatus" aria-live="polite"></p>
   </section>
@@ -2608,6 +2610,18 @@ async function viewGift(token){
   onGiftTap=i=>{
     if(i!==ownIdx){
       $("#tapStatus").textContent=`Ese regalo es para ${names[i]} 💛 Busca tu nombre, ${g.to}, y toca tu caja.`;
+      return;
+    }
+    if(g.locked){
+      // Antes del 25/12 no se abre ni cuenta como visto: solo el aviso.
+      $("#tapStatus").innerHTML="🎅🏼 <strong>Espera un poquito… ¡ya casi es 25 de diciembre!</strong> Tu carta se abre ese día. Vuelve entonces y toca tu caja 🎁";
+      $("#letterBox").classList.remove("hidden");
+      $("#letterBox").innerHTML=`<section class="card" style="text-align:center">
+        <p style="font-size:2.6rem;margin:.2em 0">🎅🏼</p>
+        <h2>Espera un poquito…</h2>
+        <p class="hint">¡Ya casi es <strong>25 de diciembre</strong>! Tu regalo está guardado bajo el árbol y tu carta se abre ese día. Vuelve entonces, busca tu nombre y toca tu caja 🎁</p>
+      </section>`;
+      $("#letterBox").scrollIntoView({behavior:"smooth"});
       return;
     }
     if(opened){$("#letterBox").scrollIntoView({behavior:"smooth"});return;}

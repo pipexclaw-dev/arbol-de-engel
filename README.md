@@ -42,7 +42,8 @@ Enlaces que genera la app:
 - **Árbol 3D real (three.js):** se gira con el dedo o el ratón para buscar
   tu nombre en las cajitas 3D con etiqueta. En PC el árbol es protagonista
   a pantalla completa; en móvil, navbar inferior del dueño (Inicio,
-  Regalos, **+** crear, Diseño, Compartir, Info, Llave), una hoja abierta a la vez.
+  Regalos, Diseño, **+** crear en el centro, Compartir, Llave, Info),
+  una hoja abierta a la vez.
 - **Crear un regalo:** página exclusiva (solo Cancelar con confirmación
   propia o Crear/Guardar validando obligatorios). Carta guiada con tres
   preguntas (qué agradeces de este año, una anécdota, qué esperas compartir
@@ -55,8 +56,16 @@ Enlaces que genera la app:
 - **La carta:** pergamino con cursiva; orden mensaje → «Nuestro símbolo» →
   objeto 3D → su metáfora → foto. El dueño puede abrir sus regalos y
   editarlos desde la carta.
+- **Apertura solo desde el 25 de diciembre** (hora de España, validado
+  en servidor): antes, al tocar su caja sale «🎅🏼 Espera un poquito…
+  ¡ya casi es 25 de diciembre!» y el contenido de la carta ni siquiera
+  sale del servidor, así que cambiar la fecha del móvil no lo salta.
+  Ese intento **no cuenta como visto**. Regalo creado el 25–31 dic (o
+  fuera de temporada) se abre al momento; los de ejemplo, siempre. El
+  dueño ve 🔒 SE ABRE EL 25 DIC en su lista y puede ver/editar antes.
 - **Registro de apertura:** cuando el destinatario toca su caja y su
-  carta se abre, queda registrada la primera apertura con fecha/hora.
+  carta se abre (el 25 en adelante), queda registrada la primera
+  apertura con fecha/hora.
   El dueño ve 👀 (abierto, con fecha en la lista Regalos) o ⏳ (sin
   abrir) en la esquina de cada etiqueta y en la lista; el admin también
   lo muestra. Solo cuenta abrir su carta con su enlace: ver el árbol,
