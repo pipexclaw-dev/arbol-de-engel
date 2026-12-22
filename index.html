@@ -983,6 +983,8 @@ function centerStyleCard(id,instant=false){
   const gal=$("#styleGallery");if(!gal)return;
   const card=gal.querySelector(`[data-style="${id}"]`);if(!card)return;
   gal._centered=id; // centrar a propósito no dispara otra vista previa
+  gal._suppress=true;clearTimeout(gal._suppressT);
+  gal._suppressT=setTimeout(()=>{gal._suppress=false;},900);
   gal.scrollTo({left:card.offsetLeft-(gal.clientWidth-card.clientWidth)/2,
     behavior:instant||reduced?"auto":"smooth"});
 }
@@ -991,6 +993,11 @@ function wireStyleSlider(onPick){
   gal._centered=gal.querySelector('[aria-pressed="true"]')?.dataset.style||null;
   let timer=null;
   gal.addEventListener("scroll",()=>{
+    if(gal._suppress){ // scroll programático de recentrado: no previsualizar al pasar
+      clearTimeout(gal._suppressT);
+      gal._suppressT=setTimeout(()=>{gal._suppress=false;},220);
+      return;
+    }
     clearTimeout(timer);
     timer=setTimeout(()=>{
       const r=gal.getBoundingClientRect(),cx=r.left+r.width/2;
