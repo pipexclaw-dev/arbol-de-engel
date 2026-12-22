@@ -117,10 +117,10 @@ log(page.url().includes("llave="), "árbol creado con enlace secreto de dueño")
 log(await page.locator("#copyOwner").isVisible() &&
     (await page.locator(".modal").innerText()).includes("Guarda este enlace secreto"),
   "al crear, emergente de guardar la llave visible una vez");
-log(await page.locator("#navKey").isVisible() && await page.locator("#navGifts").isVisible() &&
-    await page.locator("#navAdd").isVisible() && await page.locator("#navStyle").isVisible() &&
-    await page.locator("#navShare").isVisible(),
-  "navbar inferior con llave, regalos, + central, diseño y compartir");
+log(await page.locator("#navHome").isVisible() && await page.locator("#navKey").isVisible() &&
+    await page.locator("#navGifts").isVisible() && await page.locator("#navAdd").isVisible() &&
+    await page.locator("#navStyle").isVisible() && await page.locator("#navShare").isVisible(),
+  "navbar inferior con inicio, regalos, + central, diseño, compartir y llave");
 await page.click("#keyClose");
 log((await page.locator("#title").innerText()) === "El árbol de Prueba",
   "el árbol de cada usuario conserva su nombre");
@@ -227,8 +227,8 @@ await page.waitForSelector("#shareSection.open", { timeout: 5000 });
 const panelText = await page.locator("#shareSection").innerText();
 log(panelText.includes("1. Imagen de mi árbol") && panelText.includes("2. Enlace de mi árbol") && panelText.includes("3. Enlace de cada regalo"),
   "compartir separado en imagen / enlace del árbol / enlace de regalo");
-log(panelText.includes("a quien vea tu estado sí le funciona") && panelText.includes("QR"),
-  "aviso WhatsApp: el enlace del pie funciona para quien ve el estado; QR como extra");
+log(panelText.includes("a quien vea tu estado sí le funciona") && !panelText.includes("QR"),
+  "aviso WhatsApp: el enlace del pie funciona para quien ve el estado; sin QR");
 const publicUrl = await page.locator("#shareSection .linkbox").evaluateAll(els =>
   els.map(e => e.innerText.trim()).find(t => t.includes("arbol=") && !t.includes("llave=")) || "");
 log(publicUrl.includes("arbol=") && !publicUrl.includes("llave=") && !publicUrl.includes("regalo="),
@@ -333,6 +333,30 @@ await tapGiftBox(p2, 0);
 await p2.waitForSelector(".letter");
 log((await p2.locator(".letter").innerText()).includes("Gracias editado"), "edición reflejada en el enlace");
 
+// el dueño abre sus regalos para revisarlos, con Editar en la carta
+await page.click("#navGifts");
+await page.waitForSelector('[data-act="view"]', { timeout: 5000 });
+await page.locator('[data-act="view"]').first().click();
+await page.waitForSelector("#ownerLetter .letter", { timeout: 5000 });
+log((await page.locator("#ownerLetter").innerText()).includes("Gracias editado") &&
+    await page.locator("#ownerLetterEdit").isVisible() &&
+    await page.locator("#giftSection.open").count() === 0,
+  "dueño: «Ver» abre su carta y la hoja se cierra");
+await page.click("#ownerLetterEdit");
+await page.waitForSelector("#formCard", { timeout: 10000 });
+log((await page.locator("#thanks").inputValue()) === "Gracias editado.",
+  "dueño: Editar desde la carta abre el editor con sus datos");
+await page.click("#cancelGift"); // sin cambios: sale directo
+await page.waitForSelector("#ownerNav", { timeout: 10000 });
+await tapGiftBox(page, 0);
+await page.waitForSelector("#ownerLetter .letter", { timeout: 5000 });
+log(await page.locator("#ownerLetterEdit").isVisible(),
+  "dueño: tocar su cajita en el árbol abre su carta con Editar");
+await page.click("#ownerLetterBack");
+await page.waitForTimeout(400);
+log(await page.locator("#ownerLetter .letter").count() === 0,
+  "dueño: Volver cierra la carta y deja el árbol limpio");
+
 // diseño desde el navbar: slider horizontal, deslizar previsualiza de fondo
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
@@ -383,9 +407,10 @@ log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() ==
 await page.locator('[data-style="lujo"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
 await page.click('[data-style="lujo"]');
 await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
-log((await page.locator("#previewActions").innerText()).includes("Vista previa") ||
-    (await page.locator(".previewTag").innerText()).includes("Vista previa"),
-  "aviso de vista previa visible antes de pagar");
+log((await page.locator("#previewActions").innerText()).includes("👀") &&
+    await page.locator(".previewTag").count() === 0 &&
+    await page.locator('[data-style="lujo"].previewing').count() === 1,
+  "vista previa sin aviso sobre el árbol: solo borde punteado y barra mínima");
 await page.click("#previewKeep");
 await page.waitForSelector("#payBtn", { timeout: 10000 });
 const payText = await page.locator(".modal").innerText();
@@ -437,6 +462,58 @@ await page.waitForTimeout(500);
 await page.click("#navStyle");
 log(await page.locator("#styleSection.open").count() === 0,
   "tocar Diseño otra vez cierra la hoja y deja ver el árbol entero");
+// BUG cazado: previsualizar sin comprar y salir NO deja el diseño puesto
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+await page.locator('[data-style="neon"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
+await page.click('[data-style="neon"]');
+await page.waitForFunction(() => window.__previewStyle() === "neon", null, { timeout: 10000 });
+await page.click("#navHome"); // salir por Inicio sin comprar
+await page.waitForTimeout(500);
+log(await page.evaluate(() => window.__previewStyle()) === null &&
+    await page.evaluate(() => window.__curStyle()) === "clasico" &&
+    await page.evaluate(() => window.__savedStyle()) === "clasico" &&
+    await page.locator(".owner-sheet.open").count() === 0,
+  "BUG: previsualizar Neón y salir por Inicio restaura el diseño real");
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+await page.locator('[data-style="cristal"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
+await page.click('[data-style="cristal"]');
+await page.waitForFunction(() => window.__previewStyle() === "cristal", null, { timeout: 10000 });
+await page.click("#navGifts"); // salir a otra sección sin comprar
+await page.waitForTimeout(500);
+log(await page.evaluate(() => window.__previewStyle()) === null &&
+    await page.evaluate(() => window.__curStyle()) === "clasico",
+  "BUG: previsualizar Cristal y cambiar de sección restaura el diseño real");
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+await page.locator('[data-style="neon"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
+await page.click('[data-style="neon"]');
+await page.waitForFunction(() => window.__previewStyle() === "neon", null, { timeout: 10000 });
+await page.reload({ waitUntil: "networkidle" }); // recargar en plena vista previa
+await page.waitForSelector("#ownerNav", { timeout: 15000 });
+log(await page.evaluate(() => window.__previewStyle()) === null &&
+    await page.evaluate(() => window.__curStyle() === window.__savedStyle()) &&
+    await page.evaluate(() => window.__curStyle()) !== "neon",
+  "BUG: recargar previsualizando sigue mostrando el diseño real guardado");
+// Inicio deja la vista limpia: cierra hojas y bloques
+await page.click("#navShare");
+await page.waitForSelector("#shareSection.open", { timeout: 5000 });
+await page.click("#navHome");
+await page.waitForTimeout(400);
+log(await page.locator(".owner-sheet.open").count() === 0 &&
+    await page.locator("#justSavedCard").count() === 0 &&
+    await page.locator("#treeWrap").isVisible(),
+  "Inicio cierra ventanas y deja la vista limpia del árbol");
+// dejar el básico puesto para la foto (KV puede propagar con retraso)
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+await page.locator('[data-style="clasico"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
+await page.click('[data-style="clasico"]');
+await page.waitForFunction(() => window.__curStyle() === "clasico" &&
+  window.__previewStyle() === null, null, { timeout: 10000 });
+await page.click("#navHome");
+await page.waitForTimeout(400);
 
 // foto real del árbol desde compartir: modo cámara, encuadre y captura
 await page.click("#navShare");
@@ -474,21 +551,27 @@ const bottomBright = await p2.evaluate(async b64 => {
   let green = 0;
   for (let i = 0; i < band.length; i += 4)
     if (band[i + 1] > 70 && band[i + 1] > band[i] * 1.25 && band[i + 1] > band[i + 2]) green++;
-  const qr = x.getImageData(816, 1188, 216, 216).data; // QR esquina inferior
-  let qrWhite = 0, qrBlack = 0;
-  for (let i = 0; i < qr.length; i += 4) {
+  const qr = x.getImageData(816, 1188, 216, 216).data; // donde antes iba el QR
+  let qrWhite = 0;
+  for (let i = 0; i < qr.length; i += 4)
     if (qr[i] > 240 && qr[i + 1] > 240 && qr[i + 2] > 240) qrWhite++;
-    if (qr[i] < 40 && qr[i + 1] < 50 && qr[i + 2] < 70) qrBlack++;
+  const pill = x.getImageData(280, 42, 520, 80).data; // URL arriba
+  let pillDark = 0, pillGold = 0;
+  for (let i = 0; i < pill.length; i += 4) {
+    if (pill[i] < 40 && pill[i + 1] < 60 && pill[i + 2] < 90) pillDark++;
+    if (pill[i] > 200 && pill[i + 1] > 170 && pill[i + 2] < 190) pillGold++;
   }
-  return { w: img.width, h: img.height, n, green, qrWhite, qrBlack };
+  return { w: img.width, h: img.height, n, green, qrWhite, pillDark, pillGold };
 }, cardB64);
 log(bottomBright.w === 1080 && bottomBright.h === 1920 && bottomBright.n < 6000,
   "foto 1080x1920 con zona inferior limpia (píxeles claros abajo: " + bottomBright.n + ")");
 log(bottomBright.green > 20000,
   "la foto es el árbol 3D real con sus regalos (píxeles de copa: " + bottomBright.green + ")");
-log(bottomBright.qrWhite > 8000 && bottomBright.qrBlack > 4000,
-  "la foto lleva QR escaneable en la esquina (blanco " + bottomBright.qrWhite +
-  ", negro " + bottomBright.qrBlack + ")");
+log(bottomBright.qrWhite < 8000,
+  "la foto ya no lleva QR (blanco donde iba: " + bottomBright.qrWhite + ")");
+log(bottomBright.pillDark > 8000 && bottomBright.pillGold > 300,
+  "la URL va arriba en su píldora, sin tapar regalos (oscuro " +
+  bottomBright.pillDark + ", dorado " + bottomBright.pillGold + ")");
 
 // escritorio PC 1440x900: árbol grande protagonista, interfaz centrada
 const ctxDesk = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -516,6 +599,17 @@ log(deskTree2.width >= 1400 && deskTree2.height >= 880 && deskSheet.height < 320
   "escritorio en Diseño: árbol a fondo entero y barra mínima (" +
   Math.round(deskTree2.width) + "x" + Math.round(deskTree2.height) +
   ", barra " + Math.round(deskSheet.height) + "px)");
+log(await pd.locator("#stylePrev").isVisible() && await pd.locator("#styleNext").isVisible(),
+  "escritorio: flechas laterales del slider de diseños visibles");
+const deskSaved = await pd.evaluate(() => window.__savedStyle());
+await pd.click("#styleNext");
+await pd.waitForFunction(sv => window.__previewStyle() &&
+  window.__previewStyle() !== sv, deskSaved, { timeout: 10000 });
+log(true, "escritorio: flecha › mueve al siguiente diseño y lo previsualiza");
+await pd.click("#stylePrev");
+await pd.waitForFunction(sv => window.__previewStyle() === null &&
+  window.__curStyle() === sv, deskSaved, { timeout: 10000 });
+log(true, "escritorio: flecha ‹ vuelve a tu diseño real");
 await pd.screenshot({ path: "/tmp/arbol-escritorio-diseno.png" });
 await ctxDesk.close();
 

@@ -58,7 +58,6 @@ body.style-sheet-open h1,body.photo-open h1{position:fixed;top:8px;left:0;right:
 body.style-sheet-open .dragHint{display:none}
 body.photo-open .dragHint{bottom:auto;top:52px}
 body.style-sheet-open #justSaved,body.photo-open #justSaved{display:none}
-body.style-sheet-open .previewTag{top:54px}
 /* Hoja de diseño mínima: una barra compacta abajo, iconos y miniaturas */
 #styleSection.open{padding:8px 12px 10px;max-height:44dvh;border-radius:20px}
 .designTop{display:flex;align-items:center;gap:8px}
@@ -233,9 +232,20 @@ textarea{min-height:84px;resize:vertical}
   box-shadow:0 8px 20px #e8b64c55}
 #cancelPhoto{flex:none;width:42px;height:42px;border-radius:50%;cursor:pointer;
   border:1px solid var(--line);background:#ffffff14;color:var(--ink);font-size:1rem}
-.previewTag{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:3;
-  background:#ffd166;color:#4a2f00;font-weight:900;border-radius:999px;padding:5px 16px;
-  font-size:.86rem;box-shadow:0 6px 16px #0008;white-space:nowrap}
+/* Vista previa: solo el borde punteado de su miniatura, nada que
+   ocupe espacio ni desplace el árbol */
+.style-card.previewing{border-style:dashed}
+.sliderWrap{position:relative}
+.sliderArrow{display:none}
+@media(min-width:900px){
+  .sliderArrow{display:flex;align-items:center;justify-content:center;
+    position:absolute;top:50%;transform:translateY(-50%);z-index:2;
+    width:40px;height:40px;border-radius:50%;cursor:pointer;font-size:1.35rem;
+    border:1px solid #e8b64c88;background:#0b1e36e8;color:var(--gold2);
+    box-shadow:0 8px 20px #0009}
+  .sliderArrow:hover{background:#14304f}
+  .sliderArrow.prev{left:-6px}.sliderArrow.next{right:-6px}
+}
 .tag{display:inline-block;background:#e8b64c2e;color:var(--gold2);border:1px solid #e8b64c77;
   border-radius:999px;padding:3px 12px;font-size:.84rem;font-weight:800;margin:2px}
 footer{text-align:center;color:var(--muted);font-size:.9rem;margin-top:26px;line-height:1.6}
@@ -302,9 +312,9 @@ body.owner footer{display:none}
   background:#0b1e36f2;border:1px solid #e8b64c66;border-radius:24px;
   box-shadow:0 18px 44px #000b;backdrop-filter:blur(10px)}
 #ownerNav button{flex:1;background:none;border:0;cursor:pointer;color:var(--muted);
-  font-family:inherit;font-size:.72rem;font-weight:700;display:flex;flex-direction:column;
+  font-family:inherit;font-size:.68rem;font-weight:700;display:flex;flex-direction:column;
   align-items:center;gap:3px;padding:6px 2px 2px;border-radius:16px}
-#ownerNav button svg{width:25px;height:25px}
+#ownerNav button svg{width:23px;height:23px}
 #ownerNav button[aria-pressed=true]{color:var(--gold2);background:#e8b64c1f}
 #ownerNav #navAdd{flex:1.15;color:#4a2f00}
 #ownerNav #navAdd .plus{width:54px;height:54px;border-radius:50%;margin-top:-26px;
@@ -447,6 +457,8 @@ const ownedStyles=new Set(["clasico"]);
 window.__treeRot=()=>rotY;
 window.__photoMode=()=>photoMode;
 window.__previewStyle=()=>previewStyle;
+window.__curStyle=()=>curStyle;
+window.__savedStyle=()=>savedStyle;
 window.__giftNames=()=>giftNames.slice();
 window.__giftAngles=()=>giftAngles.slice();
 /* Posición en pantalla de una cajita (para pruebas y accesibilidad) */
@@ -926,13 +938,17 @@ function styleThumbs(){
 }
 function styleGalleryHTML(selected){
   const thumbs=styleThumbs();
-  return `<div class="styles" id="styleGallery" role="group" aria-label="Estilos del árbol, desliza para verlos">
+  return `<div class="sliderWrap">
+    <button type="button" class="sliderArrow prev" id="stylePrev" aria-label="Estilo anterior">‹</button>
+    <div class="styles" id="styleGallery" role="group" aria-label="Estilos del árbol, desliza para verlos">
     ${Object.entries(STYLES).map(([id,s])=>`
       <button type="button" class="style-card" data-style="${id}" aria-pressed="${id===selected}">
         ${thumbs[id]?`<img src="${thumbs[id]}" alt="Árbol estilo ${esc(s.n)}">`:""}
         <span class="meta"><span class="nm">${esc(s.n)}</span>
         <span class="pr" style="display:block">${ownedStyles.has(id)?"<b>✓ Tuyo</b>":s.price===0?"<b>Gratis</b>":`<b>${fmtPrice(s.price)}</b>`}</span></span>
       </button>`).join("")}
+    </div>
+    <button type="button" class="sliderArrow next" id="styleNext" aria-label="Estilo siguiente">›</button>
   </div>`;
 }
 /* Pantalla breve de pago SIMULADO: sin pasarela, sin tarjeta real.
@@ -976,14 +992,25 @@ function markGallery(id){
   document.querySelectorAll("#styleGallery .style-card").forEach(c=>
     c.setAttribute("aria-pressed",c.dataset.style===id));
 }
-function hidePreviewBar(){$("#previewBar")?.remove();$(".previewTag")?.remove();
+function hidePreviewBar(){$("#previewBar")?.remove();
+  document.querySelectorAll(".style-card.previewing")
+    .forEach(c=>c.classList.remove("previewing"));
   const h=$("#previewActions");if(h)h.innerHTML="";}
+/* La vista previa SOLO vive mientras eliges en Diseño. Al salir de ahí
+   (Home, otra sección, cerrar la hoja) se restaura el diseño real
+   guardado: jamás se queda puesta una previsualización sin comprar. */
+function cancelPreview(){
+  if(!previewStyle)return;
+  previewStyle=null;prevStyle=null;hidePreviewBar();
+  curStyle=savedStyle;buildTree();markGallery(savedStyle);
+}
 function showPreviewBar(styleId,onKeep,onBack,host,keepLabel){
   hidePreviewBar();
   const s=STYLES[styleId];
-  const tag=document.createElement("span");tag.className="previewTag";
-  tag.textContent="👀 Vista previa · aún no es tuyo";
-  $("#treeWrap").appendChild(tag);
+  // Sin aviso sobre el árbol: solo el borde punteado de su miniatura y
+  // la línea diminuta dentro de la barra compacta de Diseño.
+  document.querySelector(`#styleGallery [data-style="${styleId}"]`)
+    ?.classList.add("previewing");
   const inner=`<p class="barTitle">👀 «${esc(s.n)}» · ${fmtPrice(s.price)} <span style="font-weight:400">(simulado, 0,00 €)</span></p>
     <div class="row">
       <button class="btn btn-gold" id="previewKeep">${esc(keepLabel)}</button>
@@ -1007,6 +1034,7 @@ function centerStyleCard(id,instant=false){
   const gal=$("#styleGallery");if(!gal)return;
   const card=gal.querySelector(`[data-style="${id}"]`);if(!card)return;
   gal._centered=id; // centrar a propósito no dispara otra vista previa
+  gal._lockUntil=Date.now()+1400; // el snap posterior no cambia tu elección
   gal._suppress=true;clearTimeout(gal._suppressT);
   gal._suppressT=setTimeout(()=>{gal._suppress=false;},900);
   gal.scrollTo({left:card.offsetLeft-(gal.clientWidth-card.clientWidth)/2,
@@ -1017,6 +1045,7 @@ function wireStyleSlider(onPick){
   gal._centered=gal.querySelector('[aria-pressed="true"]')?.dataset.style||null;
   let timer=null;
   gal.addEventListener("scroll",()=>{
+    if(Date.now()<(gal._lockUntil||0))return; // clic/flecha reciente manda
     if(gal._suppress){ // scroll programático de recentrado: no previsualizar al pasar
       clearTimeout(gal._suppressT);
       gal._suppressT=setTimeout(()=>{gal._suppress=false;},220);
@@ -1041,6 +1070,16 @@ function wireStyleSlider(onPick){
     centerStyleCard(card.dataset.style);
     onPick(card.dataset.style);
   });
+  // Flechas laterales (escritorio PC): mover de diseño sin arrastrar
+  const step=d=>{
+    const ids=[...gal.querySelectorAll(".style-card")].map(c=>c.dataset.style);
+    const cur=gal._centered||ids[0];
+    const next=ids[Math.max(0,Math.min(ids.length-1,ids.indexOf(cur)+d))];
+    if(!next||next===cur)return;
+    gal._centered=next;centerStyleCard(next);onPick(next);
+  };
+  $("#stylePrev")?.addEventListener("click",()=>step(-1));
+  $("#styleNext")?.addEventListener("click",()=>step(1));
 }
 /* Deslizar/tocar un estilo solo lo PREVISUALIZA puesto en el árbol:
    nada se guarda al pasar por encima. Solo «Me lo quedo» guarda (con
@@ -1187,21 +1226,6 @@ function exitPhotoMode(){
   $("#photoBar")?.remove();
   if(renderer)resizeTree();
 }
-/* QR de https://miarbol.pages.dev/ dibujado en el cliente (matriz fija,
-   sin servicios externos): extra elegante junto al dominio en grande.
-   El enlace del pie del estado sí funciona para quien lo ve; en la
-   vista «Mi estado» del dueño no se toca. */
-const QR_ROWS=["1111111011111110001111111", "1000001010011110001000001", "1011101011101111101011101", "1011101000011100001011101", "1011101011010010101011101", "1000001000110110101000001", "1111111010101010101111111", "0000000000111101100000000", "1001111110010010110010111", "1111110110100011100111110", "0010001010110001010111001", "1111010001110010001111111", "0111011110101000101100001", "1010110101101101100010010", "1100111110000001001011111", "1000000101010001011101101", "1010001001101110111110110", "0000000011101100100010110", "1111111011111000101010001", "1000001010110111100010000", "1011101011000011111110000", "1011101010110010011000011", "1011101000110001000011111", "1000001001110000011110111", "1111111010011000110001001"];
-function drawQR(x,px,py,size){
-  const n=QR_ROWS.length,pad=size*.07,cell=(size-pad*2)/n;
-  x.save();
-  x.fillStyle="#ffffff";
-  x.beginPath();x.roundRect(px,py,size,size,size*.09);x.fill();
-  x.fillStyle="#101828";
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++)
-    if(QR_ROWS[r][c]==="1")x.fillRect(px+pad+c*cell,py+pad+r*cell,cell+.6,cell+.6);
-  x.restore();
-}
 function treePhotoBlob(name){
   return new Promise(res=>{
     const c=document.createElement("canvas");c.width=1080;c.height=1920;
@@ -1209,15 +1233,22 @@ function treePhotoBlob(name){
     const g=x.createLinearGradient(0,0,0,1920);
     g.addColorStop(0,s.bg[1]);g.addColorStop(1,s.bg[0]);
     x.fillStyle=g;x.fillRect(0,0,1080,1920);
-    x.textAlign="center";x.fillStyle=s.light?"#9a6b14":"#ffd166";
+    // La URL arriba del todo, legible y sin tapar los regalos
+    x.textAlign="center";
+    x.fillStyle="rgba(4,16,32,.78)";
+    x.beginPath();x.roundRect(280,42,520,80,40);x.fill();
+    x.strokeStyle="rgba(255,217,138,.85)";x.lineWidth=3;x.stroke();
+    x.fillStyle="#ffd98a";x.font="800 46px system-ui,sans-serif";
+    x.fillText("miarbol.pages.dev",540,96);
+    x.fillStyle=s.light?"#9a6b14":"#ffd166";
     x.font="italic 600 48px Georgia,serif";
-    x.fillText("Para mis seres queridos",540,150);
+    x.fillText("Para mis seres queridos",540,196);
     x.fillStyle=s.ink;x.font="700 84px Georgia,serif";
-    x.fillText("El árbol de",540,256);
+    x.fillText("El árbol de",540,298);
     x.fillStyle=s.light?"#9a6b14":"#ffd166";x.font="700 112px Georgia,serif";
-    x.fillText(name.slice(0,16),540,380);
+    x.fillText(name.slice(0,16),540,418);
     // Captura del árbol 3D REAL a alta resolución, tal como lo encuadró
-    const W=1080,H=1180;window.__capturing=true;
+    const W=1080,H=1140;window.__capturing=true;
     renderer.setPixelRatio(1);renderer.setSize(W,H,false);
     camera.aspect=W/H;camera.updateProjectionMatrix();
     camera.position.set(0,3.2+camLift,
@@ -1225,15 +1256,7 @@ function treePhotoBlob(name){
     camera.lookAt(0,2.35+camLift*0.55,0);
     scene.background=null;
     renderer.render(scene,camera);
-    x.drawImage(canvas,0,420,W,H);
-    // QR escaneable + dominio grande y legible, encima del pie del estado
-    drawQR(x,816,1188,216);
-    x.textAlign="left";
-    x.fillStyle="rgba(4,16,32,.78)";
-    x.beginPath();x.roundRect(44,1366,512,84,42);x.fill();
-    x.strokeStyle="rgba(255,217,138,.85)";x.lineWidth=3;x.stroke();
-    x.fillStyle="#ffd98a";x.font="800 47px system-ui,sans-serif";
-    x.fillText("miarbol.pages.dev",78,1422);
+    x.drawImage(canvas,0,450,W,H);
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
     window.__capturing=false;resizeTree();
     // De 1600 a 1920 queda limpio: ahí va el pie del estado de WhatsApp
@@ -1400,11 +1423,13 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     gift:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9"/><path d="M12 8v13"/><path d="M12 8s-4.5.2-4.5-2.6C7.5 3 12 3.4 12 8Zm0 0s4.5.2 4.5-2.6C16.5 3 12 3.4 12 8Z"/></svg>',
     plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>',
     style:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4Z"/><path d="M19 15l.8 2 2 .8-2 .8L19 20.6l-.8-2-2-.8 2-.8Z"/><path d="M5 16l.6 1.5L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.5Z"/></svg>',
+    home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 10.5 8.5-7.5 8.5 7.5"/><path d="M5.5 9v11h13V9"/><path d="M9.5 20v-6h5v6"/></svg>',
     share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5" r="2.6"/><circle cx="17.5" cy="19" r="2.6"/><path d="m8.4 10.7 6.7-4.4M8.4 13.3l6.7 4.4"/></svg>'};
   const sheetHead=t=>`<div class="sheetHead"><h2>${t}</h2>
     <button type="button" class="sheetClose" data-close aria-label="Cerrar">✕</button></div>`;
   app.innerHTML=`
   <div id="justSaved"></div>
+  <div id="ownerLetter" class="hidden"></div>
   <section class="card owner-sheet" id="giftSection" aria-label="Regalos creados">
     ${sheetHead(`Regalos bajo tu árbol (<span id="giftCount">${tree.gifts.length}</span>)`)}
     <p class="hint">Cada cajita lleva su etiqueta con el nombre. Envía a cada persona solo su enlace.</p>
@@ -1425,7 +1450,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     <p class="hint">Hay tres cosas distintas. No se mezclan:</p>
     <h3>📸 1. Imagen de mi árbol</h3>
     <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. Se abre la cámara sobre tu árbol 3D de verdad: lo giras, eliges el encuadre y tomas la foto con tus cajitas. El mensaje con el enlace va en el texto que la acompaña.</p>
-    <p class="hint">💡 En tu vista «Mi estado» el enlace del pie no se toca porque eres el dueño; a quien vea tu estado sí le funciona. La foto además lleva un <strong>QR</strong> elegante y el dominio en grande, por si lo comparten fuera.</p>
+    <p class="hint">💡 En tu vista «Mi estado» el enlace del pie no se toca porque eres el dueño; a quien vea tu estado sí le funciona. La foto lleva el dominio en grande arriba, sin tapar tus regalos.</p>
     <button class="btn btn-gold" id="shareCardBtn">Tomar foto de mi árbol 📸</button>
     <h3>🔗 2. Enlace de mi árbol</h3>
     <p class="hint">Enlace público de tu árbol, sin tu llave: quien entra gira el árbol y busca su nombre en las cajitas, pero las cartas no se abren desde ahí.</p>
@@ -1436,16 +1461,18 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     <p class="hint">Eso es otra cosa: cada regalo tiene su enlace secreto y se envía solo a esa persona con el botón «Enviar» de su regalo, en la sección de regalos. Solo ella puede abrir su carta.</p>
   </section>
   <nav id="ownerNav" aria-label="Tu árbol">
-    <button type="button" id="navKey" aria-haspopup="dialog">${ICON.key}<span>Llave</span></button>
+    <button type="button" id="navHome" aria-label="Inicio: vista limpia de mi árbol">${ICON.home}<span>Inicio</span></button>
     <button type="button" id="navGifts" aria-pressed="false">${ICON.gift}<span>Regalos</span></button>
     <button type="button" id="navAdd" aria-label="Crear un regalo nuevo"><span class="plus">${ICON.plus}</span><span class="lbl">Crear</span></button>
     <button type="button" id="navStyle" aria-pressed="false">${ICON.style}<span>Diseño</span></button>
     <button type="button" id="navShare" aria-pressed="false">${ICON.share}<span>Compartir</span></button>
+    <button type="button" id="navKey" aria-haspopup="dialog">${ICON.key}<span>Llave</span></button>
   </nav>`;
   /* Hojas del navbar: una abierta cada vez, volver fácil */
   const sheets={gifts:$("#giftSection"),style:$("#styleSection"),share:$("#shareSection")};
   const navBtns={gifts:$("#navGifts"),style:$("#navStyle"),share:$("#navShare")};
   function openSheet(name){
+    if(name!=="style")cancelPreview(); // salir de Diseño = diseño real
     for(const k of Object.keys(sheets)){
       sheets[k].classList.toggle("open",k===name);
       navBtns[k].setAttribute("aria-pressed",k===name);
@@ -1479,7 +1506,17 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     root.querySelector(".modal").addEventListener("click",e=>{
       if(e.target.classList.contains("modal"))close();});
   }
-  $("#navKey").onclick=()=>openKeyModal();
+  $("#navKey").onclick=()=>{closeSheets();openKeyModal();};
+  /* Inicio: cierra ventanas, menús y hojas; vista limpia del árbol */
+  $("#navHome").onclick=()=>{
+    closeSheets(); // también restaura el diseño real si previsualizabas
+    $("#modalRoot").innerHTML="";
+    if(photoMode)exitPhotoMode();
+    $("#justSaved").innerHTML="";
+    const ol=$("#ownerLetter");ol.classList.add("hidden");ol.innerHTML="";
+    highlightIdx=-1;buildTree();
+    $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});
+  };
   if(isNew){openKeyModal(true);
     const u=new URL(location.href);u.searchParams.delete("nuevo");
     history.replaceState(null,"",u);}
@@ -1492,6 +1529,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       <div class="gift-item">
         <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}
           <small>${OBJECTS[g.object]?.n||""} · enlace secreto listo para enviar</small></div>
+        <button class="mini" data-act="view" data-t="${g.token}">Ver</button>
         <button class="mini" data-act="send" data-t="${g.token}">Enviar</button>
         <button class="mini" data-act="edit" data-t="${g.token}">Editar</button>
         <button class="mini danger" data-act="del" data-t="${g.token}">Eliminar</button>
@@ -1675,6 +1713,30 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   }
   $("#addGift").onclick=()=>openGiftEditor();
   $("#navAdd").onclick=()=>openGiftEditor();
+  /* El dueño abre sus regalos para revisarlos: tocar su cajita en el
+     árbol o «Ver» en la lista. La carta lleva Editar y Volver. Solo
+     con llave: la vista pública sigue sin abrir ninguna carta. */
+  function openOwnerGift(g){
+    if(!g)return;
+    closeSheets();
+    const box=$("#ownerLetter");
+    box.classList.remove("hidden");box.innerHTML="";
+    const holder=document.createElement("div");box.appendChild(holder);
+    showLetter(holder,g,tree.name);
+    const actions=document.createElement("div");actions.className="row";
+    actions.innerHTML=`<button class="btn btn-ghost" id="ownerLetterBack">← Volver a mi árbol</button>
+      <button class="btn btn-gold" id="ownerLetterEdit">✏️ Editar este regalo</button>`;
+    box.appendChild(actions);
+    $("#ownerLetterBack").onclick=()=>{
+      box.classList.add("hidden");box.innerHTML="";
+      $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});
+    };
+    $("#ownerLetterEdit").onclick=()=>openGiftEditor(g);
+  }
+  onGiftTap=i=>{
+    if(photoMode||document.querySelector(".owner-sheet.open"))return;
+    openOwnerGift(tree.gifts[i]);
+  };
   listEl.addEventListener("click",async e=>{
     const b=e.target.closest("button");if(!b)return;
     const g=tree.gifts.find(x=>x.token===b.dataset.t);if(!g)return;
@@ -1685,6 +1747,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
         catch(err){if(err.name==="AbortError")return;}}
       window.open("https://wa.me/?text="+encodeURIComponent(text+" "+link),"_blank");
     }
+    if(b.dataset.act==="view")openOwnerGift(g);
     if(b.dataset.act==="edit")openGiftEditor(g);
     if(b.dataset.act==="del"){
       if(!confirm(`¿Eliminar el regalo para ${g.to}? Su enlace dejará de funcionar. Esto no se puede deshacer.`))return;
