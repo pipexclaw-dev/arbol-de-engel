@@ -306,6 +306,18 @@ body.gift-editor #musicBtn{display:none}
   margin-right:8px;animation:musicPulse 1s ease-in-out infinite}
 #recOverlay .recBar{height:8px;border-radius:99px;background:#ffffff2a;margin-top:12px;overflow:hidden}
 #recOverlay .recFill{height:100%;width:0;background:linear-gradient(90deg,#e05252,var(--gold));border-radius:99px}
+/* Panel «listo para compartir»: el archivo queda en memoria con su
+   texto+enlace hasta que el dueño decide; nada se descarga solo. */
+#readyPanel{z-index:90}
+#readyPanel .sheet{text-align:center}
+.readyPrev{display:block;margin:12px auto;max-height:42dvh;max-width:min(240px,70vw);
+  border-radius:16px;border:1.5px solid #e8b64c88;background:#04101f}
+.readyText{width:100%;box-sizing:border-box;margin:10px 0 4px;padding:11px 13px;
+  border-radius:14px;border:1px solid var(--line);background:#ffffff10;color:#fff7e8;
+  font-family:inherit;font-size:.95rem;line-height:1.45;resize:none}
+.readyBtns{display:grid;gap:9px;margin-top:12px}
+.readyBtns .btn{margin-top:0;width:100%}
+.readyNote{color:#c9d8ea;font-size:.9rem;line-height:1.45;margin:8px 0 0}
 /* Barra de foto mínima: zoom + foto + vídeo + cerrar, y
    chips para ocultar nombres concretos solo en esta captura */
 #photoBar{padding:10px 12px;border-radius:24px}
@@ -1885,17 +1897,61 @@ function treePhotoBlob(name){
 }
 const shareText=() =>
   `🎄 Ya dejé regalos bajo mi árbol para mis seres queridos. Crea tu propio árbol, es gratis: ${rootLink()}`;
-async function shareFile(file,name,what){
-  // En móvil, menú de compartir; en PC, guardar el archivo directamente.
-  if(shareMode()==="share"&&navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],text:shareText(),title:"El árbol de "+name});return true;}
-    catch(e){if(e.name==="AbortError")return true;}
-  }
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(file);a.download=file.name;a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  showToast(what+" guardado 🎄 Súbelo a tu estado de WhatsApp o a Instagram y pega este enlace: "+rootLink());
+/* Al terminar foto/vídeo NO se descarga ni se comparte solo: el
+   archivo queda en memoria en este panel, con vista previa y el
+   texto+enlace preparado, hasta que el dueño decide. Así no se
+   pierde el contexto entre grabar y subirlo al estado. */
+function showReadyPanel(file,name,what){
+  document.querySelector("#readyPanel")?.remove();
+  const url=URL.createObjectURL(file),isVideo=file.type.startsWith("video/");
+  const canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const wrap=document.createElement("div");
+  wrap.className="modal modal-center";wrap.id="readyPanel";
+  wrap.setAttribute("role","dialog");
+  wrap.setAttribute("aria-label",what+" listo para compartir");
+  wrap.innerHTML=`<div class="sheet">
+    <h2>${isVideo?"🎥":"📸"} Tu ${what.toLowerCase()} está listo</h2>
+    ${isVideo
+      ?`<video class="readyPrev" src="${url}" controls playsinline muted loop autoplay></video>`
+      :`<img class="readyPrev" src="${url}" alt="Foto de tu árbol">`}
+    <p class="readyNote">Texto para el pie de tu estado, listo para pegar:</p>
+    <textarea class="readyText" id="readyText" rows="3" readonly>${esc(shareText())}</textarea>
+    ${shareMode()!=="share"
+      ?`<p class="readyNote">📱 El estado de WhatsApp se sube desde el móvil:
+        descarga el ${what.toLowerCase()} y copia el texto, o abre
+        <b>miarbol.pages.dev</b> en tu móvil y compártelo desde ahí.</p>`:""}
+    <div class="readyBtns">
+      ${canShare?`<button type="button" class="btn btn-gold" id="readyShare">
+        Compartir en WhatsApp / estado 💬</button>`:""}
+      <button type="button" class="btn ${canShare?"btn-ghost":"btn-gold"}" id="readyCopy">
+        Copiar texto y enlace</button>
+      <button type="button" class="btn btn-ghost" id="readyDownload">
+        Descargar ${what.toLowerCase()}</button>
+      <button type="button" class="btn btn-ghost" id="readyClose">Cerrar</button>
+    </div></div>`;
+  document.body.appendChild(wrap);
+  const close=()=>{URL.revokeObjectURL(url);wrap.remove();};
+  wrap.addEventListener("click",e=>{if(e.target===wrap)close();});
+  wrap.querySelector("#readyClose").onclick=close;
+  wrap.querySelector("#readyCopy").onclick=e=>
+    copyText(shareText(),e.target).then(()=>showToast("Texto y enlace copiados ✅ Pégalos en el pie de tu estado"));
+  wrap.querySelector("#readyDownload").onclick=()=>{
+    const a=document.createElement("a");
+    a.href=url;a.download=file.name;a.click();
+    showToast(what+" descargado 🎄 El panel sigue aquí con tu enlace");
+  };
+  const shareBtn=wrap.querySelector("#readyShare");
+  if(shareBtn)shareBtn.onclick=async()=>{
+    try{
+      await navigator.share({files:[file],text:shareText(),title:"El árbol de "+name});
+      showToast("Compartido 🎄 Si WhatsApp no pega el texto, cópialo de aquí");
+    }catch(e){if(e.name!=="AbortError")
+      showToast("No se pudo compartir; descarga el "+what.toLowerCase()+" y copia el texto");}
+  };
   return true;
+}
+async function shareFile(file,name,what){
+  return showReadyPanel(file,name,what);
 }
 async function shareTreePhoto(name){
   const blob=await treePhotoBlob(name);

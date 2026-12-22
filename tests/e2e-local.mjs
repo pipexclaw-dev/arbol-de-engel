@@ -874,10 +874,20 @@ await page.waitForFunction(() => window.__labelCount() === 2 &&
 log(await page.locator('#photoBar .nameChip[aria-pressed="true"]:not(:disabled)').count() === 1,
   "foto: ocultar solo un nombre, los demás siguen en la captura");
 await page.screenshot({ path: "/tmp/arbol-camara-sin-un-nombre.png" });
+await page.click("#takePhoto");
+await page.waitForSelector("#readyPanel", { timeout: 15000 });
+log(await page.locator("#readyPanel img.readyPrev").isVisible() &&
+    (await page.locator("#readyText").inputValue()).includes("Ya dejé regalos") &&
+    await page.locator("#readyCopy").isVisible() &&
+    await page.locator("#readyDownload").isVisible(),
+  "foto: panel «listo» con vista previa, texto+enlace y copiar/descargar, sin descargar solo");
 const [download] = await Promise.all([
   page.waitForEvent("download", { timeout: 15000 }),
-  page.click("#takePhoto"),
+  page.click("#readyDownload"),
 ]);
+log(await page.locator("#readyPanel").isVisible(),
+  "foto: tras descargar, el panel sigue con el enlace preparado");
+await page.click("#readyClose");
 log(await page.evaluate(() => !window.__photoMode()), "modo cámara cerrado tras la foto");
 log(await page.evaluate(() => window.__photoHideNames() === false &&
     window.__labelCount() === 3),
@@ -929,14 +939,24 @@ await page.waitForSelector("#photoBar", { timeout: 10000 });
 await page.locator("#photoBar .nameChip:not(:disabled)").first().click();
 await page.waitForFunction(() => window.__labelCount() === 2, null, { timeout: 10000 });
 const videoT0 = Date.now();
-const [videoDl] = await Promise.all([
-  page.waitForEvent("download", { timeout: 60000 }),
-  page.click("#takeVideo"),
-]);
+await page.click("#takeVideo");
+await page.waitForSelector("#readyPanel", { timeout: 60000 });
 const videoWall = (Date.now() - videoT0) / 1000;
 log(await page.evaluate(() => window.__videoState()) === "done" &&
     !await page.evaluate(() => window.__photoMode()),
-  "vídeo grabado (2 vueltas suaves) y modo cámara cerrado al compartir");
+  "vídeo grabado (2 vueltas suaves) y modo cámara cerrado al terminar");
+log(await page.locator("#readyPanel video.readyPrev").isVisible() &&
+    (await page.locator("#readyPanel h2").innerText()).includes("listo") &&
+    (await page.locator("#readyText").inputValue()).includes("Ya dejé regalos") &&
+    await page.locator("#readyCopy").isVisible(),
+  "vídeo: panel «Tu vídeo está listo» con preview y texto+enlace, sin descargar solo");
+const [videoDl] = await Promise.all([
+  page.waitForEvent("download", { timeout: 15000 }),
+  page.click("#readyDownload"),
+]);
+log(await page.locator("#readyPanel").isVisible(),
+  "vídeo: tras descargar, el panel sigue con el enlace para el estado");
+await page.click("#readyClose");
 const videoPath = "/tmp/mi-arbol-video." + (videoDl.suggestedFilename().split(".").pop() || "webm");
 await videoDl.saveAs(videoPath);
 const videoInfo = await page.evaluate(() => window.__lastVideo);
@@ -1038,25 +1058,36 @@ await pd.waitForSelector("#photoBar", { timeout: 10000 });
 log(await pd.evaluate(() => window.__shareMode()) === "download" &&
     (await pd.locator("#takePhoto").getAttribute("title")).includes("Guardar"),
   "en PC el botón es Guardar foto, sin compartir");
+await pd.click("#takePhoto");
+await pd.waitForSelector("#readyPanel", { timeout: 30000 });
+log((await pd.locator("#readyPanel").innerText()).includes("se sube desde el móvil") &&
+    await pd.locator("#readyCopy").isVisible(),
+  "PC: panel listo explica que el estado se sube desde el móvil, con copiar visible");
 const [deskPhotoDl] = await Promise.all([
   pd.waitForEvent("download", { timeout: 30000 }),
-  pd.click("#takePhoto"),
+  pd.click("#readyDownload"),
 ]);
 await deskPhotoDl.saveAs("/tmp/tarjeta-arbol-pc.png");
 log(deskPhotoDl.suggestedFilename().endsWith(".png") &&
     fs.statSync("/tmp/tarjeta-arbol-pc.png").size > 50000 &&
     await pd.evaluate(() => window.__shareCalls) === 0,
-  "PC: foto guardada como archivo y menú de compartir sin usar");
+  "PC: foto guardada como archivo desde el panel y compartir sin usar");
+await pd.click("#readyClose");
 await pd.click("#navShare");
 await pd.waitForSelector("#shareCardBtn", { timeout: 5000 });
 await pd.click("#shareCardBtn");
 await pd.waitForSelector("#photoBar", { timeout: 10000 });
 log((await pd.locator("#takeVideo").getAttribute("title")).includes("Guardar"),
   "en PC el botón es Guardar vídeo, sin compartir");
+await pd.click("#takeVideo");
+await pd.waitForSelector("#readyPanel video.readyPrev", { timeout: 60000 });
+log((await pd.locator("#readyPanel").innerText()).includes("Tu vídeo está listo"),
+  "PC: panel «Tu vídeo está listo» con preview, sin descargar solo");
 const [deskVideoDl] = await Promise.all([
   pd.waitForEvent("download", { timeout: 60000 }),
-  pd.click("#takeVideo"),
+  pd.click("#readyDownload"),
 ]);
+await pd.click("#readyClose");
 const deskVideoPath = "/tmp/mi-arbol-video-pc." +
   (deskVideoDl.suggestedFilename().split(".").pop() || "webm");
 await deskVideoDl.saveAs(deskVideoPath);
