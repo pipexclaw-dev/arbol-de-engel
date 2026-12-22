@@ -45,33 +45,48 @@ h1{font-family:var(--serif);font-size:2.15rem;font-weight:700;margin:.15em 0 .05
 .ribbon::before,.ribbon::after{content:"";position:absolute;top:4px;border-style:solid}
 .ribbon::before{left:-16px;border-width:11px 16px 11px 0;border-color:transparent #b98c46 transparent transparent}
 .ribbon::after{right:-16px;border-width:11px 0 11px 16px;border-color:transparent transparent transparent #b98c46}
-#treeWrap{position:relative;margin:2px auto 0;width:min(96vw,480px);height:min(56dvh,500px);
-  transition:height .3s ease}
-/* Con la hoja de diseño abierta el árbol se encoge un poco para verse
-   entero de fondo mientras deslizas el slider de estilos. */
-body.style-sheet-open #treeWrap{height:min(26dvh,240px)}
-body.style-sheet-open .ribbon,body.style-sheet-open .sub{display:none}
-body.style-sheet-open h1{font-size:1.5rem}
-/* Hoja de diseño compacta: que quepa sin tapar el árbol de fondo */
-#styleSection.open{padding:10px 16px}
-#styleSection h2{font-size:1.12rem;margin:0}
-#styleSection .sheetHead{align-items:center}
-#styleSection .sheetClose{width:34px;height:34px}
-#styleSection label{margin:6px 0 2px;font-size:.92rem}
-#styleSection .colors{gap:10px;margin-top:2px}
-#styleSection .colors button{gap:3px;font-size:.72rem}
-#styleSection .colors .dot{width:34px;height:34px}
-#styleSection .styles{margin-top:2px;padding-top:4px;padding-bottom:8px}
-#styleSection .style-card{flex-basis:112px}
-#styleSection .style-card img{height:58px}
-#styleSection .style-card .meta{padding:5px 8px 7px}
-#styleSection .style-card .nm{font-size:.85rem}
-#styleSection .style-card .pr{font-size:.75rem;margin-top:1px}
-#styleSection .sliderHint{font-size:.8rem}
-#styleSection .previewInline{padding:8px 10px;margin-top:6px}
-#styleSection .previewInline .barTitle{font-size:.95rem;margin:0}
-#styleSection .previewInline .hint{font-size:.82rem}
-#styleSection .previewInline .btn{padding:9px 6px;margin-top:6px;font-size:.88rem}
+#treeWrap{position:relative;margin:2px auto 0;width:min(96vw,520px);height:min(60dvh,540px)}
+/* Modo edición (Diseño) y modo foto: el árbol ocupa TODO el fondo,
+   ancho y alto enteros, protagonista total. Los controles flotan
+   compactos abajo, con iconos, sin taparlo. */
+body.style-sheet-open #treeWrap,body.photo-open #treeWrap{position:fixed;inset:0;
+  width:100dvw;height:100dvh;margin:0;z-index:1}
+body.style-sheet-open .ribbon,body.style-sheet-open .sub,
+body.photo-open .ribbon,body.photo-open .sub{display:none}
+body.style-sheet-open h1,body.photo-open h1{position:fixed;top:8px;left:0;right:0;
+  z-index:3;font-size:1.3rem;margin:0;pointer-events:none}
+body.style-sheet-open .dragHint{display:none}
+body.photo-open .dragHint{bottom:auto;top:52px}
+body.style-sheet-open #justSaved,body.photo-open #justSaved{display:none}
+body.style-sheet-open .previewTag{top:54px}
+/* Hoja de diseño mínima: una barra compacta abajo, iconos y miniaturas */
+#styleSection.open{padding:8px 12px 10px;max-height:44dvh;border-radius:20px}
+.designTop{display:flex;align-items:center;gap:8px}
+.designTop .designIco{font-size:1.15rem;flex:none}
+.designTop .colors{flex:1;gap:8px;margin:0;flex-wrap:nowrap}
+.designTop .colors button{padding:0}
+.designTop .colors .dot{width:30px;height:30px;border-width:2px}
+.designTop .sheetClose{width:32px;height:32px;flex:none}
+#styleSection .styles{margin:4px -12px 0;padding:4px 12px 6px;gap:8px}
+#styleSection .style-card{flex-basis:96px;border-radius:12px}
+#styleSection .style-card img{height:44px}
+#styleSection .style-card .meta{padding:4px 6px 6px}
+#styleSection .style-card .nm{font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#styleSection .style-card .pr{font-size:.7rem;margin-top:1px}
+#styleSection .previewInline{padding:6px 10px;margin-top:5px;border-radius:14px}
+#styleSection .previewInline .barTitle{font-size:.88rem;margin:0}
+#styleSection .previewInline .hint{display:none}
+#styleSection .previewInline .btn{padding:8px 6px;margin-top:6px;font-size:.9rem}
+/* Escritorio PC: árbol grande protagonista, interfaz centrada */
+@media(min-width:900px){
+  main{max-width:1180px;padding:26px 24px 64px}
+  h1{font-size:3rem}
+  #treeWrap{width:min(94vw,940px);height:min(74dvh,800px)}
+  #app{max-width:660px;margin:0 auto}
+  #ownerNav{width:min(620px,calc(100vw - 24px))}
+  .owner-sheet.open{width:min(620px,calc(100vw - 24px))}
+  body.owner main{padding-bottom:128px}
+}
 #tree3d{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
 #tree3d:active{cursor:grabbing}
 .dragHint{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
@@ -195,7 +210,7 @@ textarea{min-height:84px;resize:vertical}
 /* Recién creado: verlo en el árbol y compartirlo, junto al árbol */
 #justSaved .card{border-color:#e8b64c;box-shadow:0 0 0 3px #e8b64c44,0 14px 34px #0006}
 /* Modo cámara: foto real del árbol 3D */
-#treeWrap.photo-mode{outline:2px solid #ffffffcc;outline-offset:6px;border-radius:18px;height:min(50dvh,440px)}
+#treeWrap.photo-mode{outline:none}
 #treeWrap.photo-mode::before,#treeWrap.photo-mode::after{content:"";position:absolute;z-index:3;
   width:34px;height:34px;border:4px solid var(--gold2);pointer-events:none}
 #treeWrap.photo-mode::before{top:-14px;left:-14px;border-right:0;border-bottom:0;border-radius:14px 0 0 0}
@@ -205,10 +220,19 @@ textarea{min-height:84px;resize:vertical}
   width:min(540px,calc(100vw - 24px));background:#0b1e36f2;color:#fff7e8;
   border:1px solid #e8b64c88;border-radius:20px;padding:14px 16px 16px;
   box-shadow:0 18px 44px #000b;backdrop-filter:blur(8px)}
-#photoBar .barTitle,#previewBar .barTitle{font-weight:800;text-align:center;margin:0 0 4px}
-#photoBar .hint,#previewBar .hint{color:#c9d8ea;text-align:center}
-#photoBar input[type=range]{width:100%;accent-color:var(--gold);margin:10px 0 2px;height:32px}
-#photoBar .btn,#previewBar .btn{margin-top:10px}
+#previewBar .barTitle{font-weight:800;text-align:center;margin:0 0 4px}
+#previewBar .hint{color:#c9d8ea;text-align:center}
+#previewBar .btn{margin-top:10px}
+/* Barra de foto mínima: zoom + botón cámara + cerrar, solo iconos */
+#photoBar{padding:10px 12px;border-radius:999px}
+#photoBar .photoRow{display:flex;align-items:center;gap:10px}
+#photoBar .zoomIco{font-size:1.05rem;flex:none}
+#photoBar input[type=range]{flex:1;accent-color:var(--gold);margin:0;height:32px;min-width:0}
+#takePhoto{flex:none;width:54px;height:54px;border-radius:50%;border:0;cursor:pointer;
+  font-size:1.45rem;background:linear-gradient(180deg,var(--gold2),var(--gold));
+  box-shadow:0 8px 20px #e8b64c55}
+#cancelPhoto{flex:none;width:42px;height:42px;border-radius:50%;cursor:pointer;
+  border:1px solid var(--line);background:#ffffff14;color:var(--ink);font-size:1rem}
 .previewTag{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:3;
   background:#ffd166;color:#4a2f00;font-weight:900;border-radius:999px;padding:5px 16px;
   font-size:.86rem;box-shadow:0 6px 16px #0008;white-space:nowrap}
@@ -489,7 +513,10 @@ if(renderer){
       if(!reduced&&now-lastInteract>2800)rotY+=0.0035; // giro suave en reposo
     }
     world.rotation.y=rotY;
-    camera.position.set(0,3.2+camLift,11.8/camZoom);
+    // Encuadre entero sea cual sea el aspecto: en pantalla completa
+    // vertical la cámara se aleja para que no se recorten las cajitas.
+    const fit=Math.max(1,Math.min(1.95,0.95/Math.max(camera.aspect,.3)));
+    camera.position.set(0,3.2+camLift,11.8*fit/camZoom);
     camera.lookAt(0,2.35+camLift*0.55,0);
     if(highlightHalo&&!reduced){
       const p=1+Math.sin(now/420)*0.14;highlightHalo.scale.set(p,p,1);
@@ -904,10 +931,9 @@ function styleGalleryHTML(selected){
       <button type="button" class="style-card" data-style="${id}" aria-pressed="${id===selected}">
         ${thumbs[id]?`<img src="${thumbs[id]}" alt="Árbol estilo ${esc(s.n)}">`:""}
         <span class="meta"><span class="nm">${esc(s.n)}</span>
-        <span class="pr" style="display:block">${s.price===0?"<b>Gratis</b> · el básico":`<b>${fmtPrice(s.price)}</b> · premium`}</span></span>
+        <span class="pr" style="display:block">${ownedStyles.has(id)?"<b>✓ Tuyo</b>":s.price===0?"<b>Gratis</b>":`<b>${fmtPrice(s.price)}</b>`}</span></span>
       </button>`).join("")}
-  </div>
-  <p class="sliderHint">‹ Desliza para ver cada estilo puesto en tu árbol ›</p>`;
+  </div>`;
 }
 /* Pantalla breve de pago SIMULADO: sin pasarela, sin tarjeta real.
    Al «pagar» se activa el diseño. Claro en la UI que es demo. */
@@ -939,11 +965,10 @@ function simulatedPayment(styleId){
       $("#payBody").innerHTML=`<div class="spinner" aria-label="Procesando pago simulado"></div>
         <p class="sub">Procesando pago simulado…</p>`;
       setTimeout(()=>{
-        $("#payBody").innerHTML=`<p class="ok" style="text-align:center;font-size:1.15rem">✅ Pago simulado hecho. ¡Estilo activado!</p>
-          <button class="btn btn-gold" id="payDone">Ver mi árbol así 🎄</button>`;
+        $("#payBody").innerHTML=`<p class="ok" style="text-align:center;font-size:1.15rem">✅ ¡Estilo activado!</p>`;
         confetti();
-        $("#payDone").onclick=()=>close(true);
-      },1300);
+        setTimeout(()=>close(true),650); // directo a tu árbol, sin ventana extra
+      },1100);
     };
   });
 }
@@ -959,11 +984,10 @@ function showPreviewBar(styleId,onKeep,onBack,host,keepLabel){
   const tag=document.createElement("span");tag.className="previewTag";
   tag.textContent="👀 Vista previa · aún no es tuyo";
   $("#treeWrap").appendChild(tag);
-  const inner=`<p class="barTitle">Así se ve «${esc(s.n)}» en tu árbol</p>
-    <p class="hint">Nadie paga sin verlo puesto: pago simulado (demo, 0,00 €).</p>
+  const inner=`<p class="barTitle">👀 «${esc(s.n)}» · ${fmtPrice(s.price)} <span style="font-weight:400">(simulado, 0,00 €)</span></p>
     <div class="row">
       <button class="btn btn-gold" id="previewKeep">${esc(keepLabel)}</button>
-      <button class="btn btn-ghost" id="previewBack">Volver a mi estilo</button>
+      <button class="btn btn-ghost" id="previewBack">↩ Volver</button>
     </div>`;
   if(host){ // dentro de la hoja de diseño: el slider sigue abierto
     host.innerHTML=`<div class="previewInline" role="dialog"
@@ -1033,6 +1057,16 @@ async function pickStyle(styleId,apply,ownedKey,hooks={}){
     markGallery(styleId);
     return true;
   }
+  if(STYLES[styleId].price===0||ownedStyles.has(styleId)){
+    // Ya comprado (o gratis): se activa directamente al tocarlo,
+    // sin precio, sin ventana de vista previa y sin pasar por caja.
+    rememberOwned();
+    previewStyle=null;prevStyle=null;hidePreviewBar();
+    savedStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
+    if(apply)await apply(styleId);
+    if(hooks.onKeep)hooks.onKeep(styleId,false);
+    return true;
+  }
   if(styleId===previewStyle)return true;
   if(!previewStyle)prevStyle=savedStyle;
   previewStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
@@ -1047,7 +1081,7 @@ async function pickStyle(styleId,apply,ownedKey,hooks={}){
       previewStyle=null;prevStyle=null;hidePreviewBar();
       savedStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
       if(apply)await apply(styleId);
-      if(hooks.onKeep)hooks.onKeep();
+      if(hooks.onKeep)hooks.onKeep(styleId,needsPay);
     },
     ()=>{ // Volver a mi estilo: restaura sin guardar nada
       const back=prevStyle||savedStyle;
@@ -1056,7 +1090,7 @@ async function pickStyle(styleId,apply,ownedKey,hooks={}){
       if(hooks.onBack)hooks.onBack();
     },
     hooks.host||null,
-    needsPay?`Me lo quedo · simular pago de ${fmtPrice(STYLES[styleId].price)}`:"Me lo quedo");
+    needsPay?`✓ Simular ${fmtPrice(STYLES[styleId].price)}`:"✓ Me lo quedo");
   return true;
 }
 
@@ -1110,10 +1144,10 @@ function shareButtons(text,url){
     <a class="btn btn-ghost" style="margin-top:10px" target="_blank" rel="noopener" href="${fb}">Facebook</a>
   </div>`;
 }
-function colorsHTML(selected){
+function colorsHTML(selected,compact=false){
   return `<div class="colors" id="colors" role="group" aria-label="Color de las lucecitas">
     ${Object.keys(PALETTES).map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===selected}"
-      aria-label="Luces ${COLOR_NAMES[c]}"><span class="dot" style="${dotBg(c)}"></span>${COLOR_NAMES[c]}</button>`).join("")}
+      aria-label="Luces ${COLOR_NAMES[c]}" title="${COLOR_NAMES[c]}"><span class="dot" style="${dotBg(c)}"></span>${compact?"":COLOR_NAMES[c]}</button>`).join("")}
   </div>`;
 }
 
@@ -1125,32 +1159,48 @@ let photoName="";
 function enterPhotoMode(name){
   if(!renderer){alert("Tu navegador no cargó el árbol 3D.");return;}
   photoName=name;photoMode=true;camZoom=.92;camLift=0;
+  document.body.classList.add("photo-open");
   $("#treeWrap").classList.add("photo-mode");
-  $(".dragHint").textContent="↔ Gira tu árbol · ↕ encuadra · elige tu foto";
+  $(".dragHint").textContent="↔ gira · ↕ encuadra";
   $("#photoBar")?.remove();
   const bar=document.createElement("div");bar.id="photoBar";bar.setAttribute("role","dialog");
   bar.setAttribute("aria-label","Modo cámara: foto de mi árbol");
-  bar.innerHTML=`<p class="barTitle">📸 Foto de tu árbol de verdad</p>
-    <p class="hint">Gíralo hasta que se vean tus cajitas y toma la foto.</p>
+  bar.innerHTML=`<div class="photoRow">
+    <span class="zoomIco" aria-hidden="true">🔍</span>
     <input type="range" id="photoZoom" min="70" max="160" value="92" aria-label="Zoom de la foto">
-    <div class="row"><button class="btn btn-gold" id="takePhoto" style="flex:1.7">📸 Tomar foto y compartir</button>
-    <button class="btn btn-ghost" id="cancelPhoto">Cancelar</button></div>`;
+    <button id="takePhoto" aria-label="Tomar foto y compartir" title="Tomar foto y compartir">📸</button>
+    <button id="cancelPhoto" aria-label="Cancelar" title="Cancelar">✕</button></div>`;
   document.body.appendChild(bar);
-  $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});
   $("#photoZoom").addEventListener("input",e=>{camZoom=e.target.value/100;});
   $("#cancelPhoto").onclick=exitPhotoMode;
   $("#takePhoto").onclick=async()=>{
-    const btn=$("#takePhoto");btn.disabled=true;btn.textContent="Tomando tu foto… 📸";
+    const btn=$("#takePhoto");btn.disabled=true;btn.textContent="⏳";
     try{await shareTreePhoto(photoName);}
     finally{exitPhotoMode();}
   };
 }
 function exitPhotoMode(){
   photoMode=false;camZoom=1;camLift=0;
+  document.body.classList.remove("photo-open");
   $("#treeWrap").classList.remove("photo-mode");
   $(".dragHint").textContent="↔ Arrastra para girar el árbol";
   $("#photoBar")?.remove();
   if(renderer)resizeTree();
+}
+/* QR de https://miarbol.pages.dev/ dibujado en el cliente (matriz fija,
+   sin servicios externos): extra elegante junto al dominio en grande.
+   El enlace del pie del estado sí funciona para quien lo ve; en la
+   vista «Mi estado» del dueño no se toca. */
+const QR_ROWS=["1111111011111110001111111", "1000001010011110001000001", "1011101011101111101011101", "1011101000011100001011101", "1011101011010010101011101", "1000001000110110101000001", "1111111010101010101111111", "0000000000111101100000000", "1001111110010010110010111", "1111110110100011100111110", "0010001010110001010111001", "1111010001110010001111111", "0111011110101000101100001", "1010110101101101100010010", "1100111110000001001011111", "1000000101010001011101101", "1010001001101110111110110", "0000000011101100100010110", "1111111011111000101010001", "1000001010110111100010000", "1011101011000011111110000", "1011101010110010011000011", "1011101000110001000011111", "1000001001110000011110111", "1111111010011000110001001"];
+function drawQR(x,px,py,size){
+  const n=QR_ROWS.length,pad=size*.07,cell=(size-pad*2)/n;
+  x.save();
+  x.fillStyle="#ffffff";
+  x.beginPath();x.roundRect(px,py,size,size,size*.09);x.fill();
+  x.fillStyle="#101828";
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)
+    if(QR_ROWS[r][c]==="1")x.fillRect(px+pad+c*cell,py+pad+r*cell,cell+.6,cell+.6);
+  x.restore();
 }
 function treePhotoBlob(name){
   return new Promise(res=>{
@@ -1170,9 +1220,20 @@ function treePhotoBlob(name){
     const W=1080,H=1180;window.__capturing=true;
     renderer.setPixelRatio(1);renderer.setSize(W,H,false);
     camera.aspect=W/H;camera.updateProjectionMatrix();
+    camera.position.set(0,3.2+camLift,
+      11.8*Math.max(1,Math.min(1.95,0.95/(W/H)))/camZoom);
+    camera.lookAt(0,2.35+camLift*0.55,0);
     scene.background=null;
     renderer.render(scene,camera);
     x.drawImage(canvas,0,420,W,H);
+    // QR escaneable + dominio grande y legible, encima del pie del estado
+    drawQR(x,816,1188,216);
+    x.textAlign="left";
+    x.fillStyle="rgba(4,16,32,.78)";
+    x.beginPath();x.roundRect(44,1366,512,84,42);x.fill();
+    x.strokeStyle="rgba(255,217,138,.85)";x.lineWidth=3;x.stroke();
+    x.fillStyle="#ffd98a";x.font="800 47px system-ui,sans-serif";
+    x.fillText("miarbol.pages.dev",78,1422);
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
     window.__capturing=false;resizeTree();
     // De 1600 a 1920 queda limpio: ahí va el pie del estado de WhatsApp
@@ -1326,6 +1387,11 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   try{tree=await api(`/api/tree?id=${encodeURIComponent(treeId)}&owner=${encodeURIComponent(owner)}`);}
   catch(e){app.innerHTML=`<section class="card"><h2>Ups</h2><p class="err">${esc(e.message)}</p>
     <a class="btn btn-gold" href="${rootLink()}">Crear tu propio árbol</a></section>`;return;}
+  // Estilos comprados (simulado) guardados en el árbol + los de este
+  // navegador de antes: se activan directo, sin precio ni caja.
+  (tree.ownedStyles||[]).forEach(id=>ownedStyles.add(id));
+  try{JSON.parse(localStorage.getItem("miarbol-owned-"+treeId)||"[]")
+    .forEach(id=>ownedStyles.add(id));}catch{}
   setTree(tree.name,tree.color,tree.gifts.map(g=>g.to),tree.style);
   document.body.classList.add("owner");
   const myLink=ownerLink(treeId,owner);
@@ -1346,11 +1412,12 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     <button class="btn btn-gold" id="addGift">＋ Crear un regalo</button>
   </section>
   <section class="card owner-sheet" id="styleSection" aria-label="Diseño del árbol">
-    ${sheetHead("Diseño de tu árbol")}
-    <label>Color de las lucecitas</label>
-    ${colorsHTML(tree.color)}
-    <label>Estilo de tu árbol</label>
-    ${styleGalleryHTML(curStyle)}
+    <div class="designTop">
+      <span class="designIco" aria-hidden="true">🎨</span>
+      ${colorsHTML(tree.color,true)}
+      <button type="button" class="sheetClose" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <div id="styleGalleryWrap">${styleGalleryHTML(curStyle)}</div>
     <div id="previewActions"></div>
   </section>
   <section class="card owner-sheet" id="shareSection" aria-label="Compartir mi árbol">
@@ -1358,6 +1425,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     <p class="hint">Hay tres cosas distintas. No se mezclan:</p>
     <h3>📸 1. Imagen de mi árbol</h3>
     <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. Se abre la cámara sobre tu árbol 3D de verdad: lo giras, eliges el encuadre y tomas la foto con tus cajitas. El mensaje con el enlace va en el texto que la acompaña.</p>
+    <p class="hint">💡 En tu vista «Mi estado» el enlace del pie no se toca porque eres el dueño; a quien vea tu estado sí le funciona. La foto además lleva un <strong>QR</strong> elegante y el dominio en grande, por si lo comparten fuera.</p>
     <button class="btn btn-gold" id="shareCardBtn">Tomar foto de mi árbol 📸</button>
     <h3>🔗 2. Enlace de mi árbol</h3>
     <p class="hint">Enlace público de tu árbol, sin tu llave: quien entra gira el árbol y busca su nombre en las cajitas, pero las cartas no se abren desde ahí.</p>
@@ -1383,8 +1451,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       navBtns[k].setAttribute("aria-pressed",k===name);
     }
     document.body.classList.toggle("style-sheet-open",name==="style");
-    if(name==="style"){ // árbol arriba visible y slider centrado en tu estilo
-      scrollTo({top:0,behavior:reduced?"auto":"smooth"});
+    if(name==="style"){ // árbol a pantalla completa y slider en tu estilo
       requestAnimationFrame(()=>centerStyleCard(previewStyle||savedStyle,true));
     }
   }
@@ -1436,7 +1503,8 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   $("#copyPublic").onclick=e=>copyText(publicTreeLink(treeId),e.target);
   const saveLook=async()=>{
     try{await api("/api/tree",{method:"PUT",
-      body:JSON.stringify({treeId,owner,style:savedStyle,color:curColor})});
+      body:JSON.stringify({treeId,owner,style:savedStyle,color:curColor,
+        ownedStyles:[...ownedStyles]})});
       tree.style=savedStyle;tree.color=curColor;
     }catch(e){alert(e.message);}
   };
@@ -1446,14 +1514,22 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     [...$("#colors").children].forEach(x=>x.setAttribute("aria-pressed",x===b));
     saveLook();
   });
-  // Slider horizontal: deslizar/tocar previsualiza con la hoja abierta y
-  // el árbol de fondo; «Me lo quedo» guarda, «Volver» restaura y recentra.
-  wireStyleSlider(styleId=>{
+  // Slider horizontal: el árbol a pantalla completa de fondo y la barra
+  // mínima abajo. No comprado: deslizar/tocar previsualiza, «✓» paga
+  // simulado y guarda, «↩» restaura. Comprado/gratis: directo, sin caja.
+  const wireSlider=()=>wireStyleSlider(styleId=>{
     pickStyle(styleId,saveLook,"miarbol-owned-"+treeId,{
       host:$("#previewActions"),
       onBack:()=>centerStyleCard(savedStyle),
+      onKeep:(id,paid)=>{
+        if(!paid)return;
+        // tras comprar, su tarjeta pasa a «✓ Tuyo» sin precio
+        $("#styleGalleryWrap").innerHTML=styleGalleryHTML(savedStyle);
+        wireSlider();centerStyleCard(savedStyle,true);
+      },
     });
   });
+  wireSlider();
 
   /* Página exclusiva de crear/editar regalo: solo el regalo, nada más.
      Se sale únicamente por «Cancelar» (con confirmación si hay cambios)

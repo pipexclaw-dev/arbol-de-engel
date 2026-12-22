@@ -227,6 +227,8 @@ await page.waitForSelector("#shareSection.open", { timeout: 5000 });
 const panelText = await page.locator("#shareSection").innerText();
 log(panelText.includes("1. Imagen de mi árbol") && panelText.includes("2. Enlace de mi árbol") && panelText.includes("3. Enlace de cada regalo"),
   "compartir separado en imagen / enlace del árbol / enlace de regalo");
+log(panelText.includes("a quien vea tu estado sí le funciona") && panelText.includes("QR"),
+  "aviso WhatsApp: el enlace del pie funciona para quien ve el estado; QR como extra");
 const publicUrl = await page.locator("#shareSection .linkbox").evaluateAll(els =>
   els.map(e => e.innerText.trim()).find(t => t.includes("arbol=") && !t.includes("llave=")) || "");
 log(publicUrl.includes("arbol=") && !publicUrl.includes("llave=") && !publicUrl.includes("regalo="),
@@ -348,8 +350,9 @@ const sliderInfo = await page.locator("#styleGallery").evaluate(g => {
 log(sliderInfo.scrollW > sliderInfo.clientW && sliderInfo.overflowX === "auto" && sliderInfo.sameRow,
   "estilos en slider horizontal de una fila (" + sliderInfo.scrollW + ">" + sliderInfo.clientW + ")");
 const treeH = (await page.locator("#treeWrap").boundingBox()).height;
-log(await page.locator("#treeWrap").isVisible() && treeH < 340,
-  "árbol visible de fondo, encogido, con la hoja de diseño abierta (" + Math.round(treeH) + "px)");
+const treeW = (await page.locator("#treeWrap").boundingBox()).width;
+log(await page.locator("#treeWrap").isVisible() && treeH >= 800 && treeW >= 380,
+  "en Diseño el árbol ocupa todo el fondo (" + Math.round(treeW) + "x" + Math.round(treeH) + ")");
 const scrollY0 = await page.evaluate(() => scrollY);
 // deslizar el slider hasta centrar Neón: se previsualiza sin guardar
 await page.locator("#styleGallery").evaluate(g => {
@@ -365,11 +368,10 @@ log(await page.evaluate(() => window.__previewStyle()) === "neon" &&
 log((await page.evaluate(() => scrollY)) === scrollY0,
   "sin scroll vertical de página al deslizar el slider");
 await page.screenshot({ path: "/tmp/arbol-slider.png" });
-const treeBox2 = await page.locator("#treeWrap").boundingBox();
 const sheetBox = await page.locator("#styleSection").boundingBox();
-log(sheetBox.y > treeBox2.y + treeBox2.height - 60,
-  "la hoja de diseño no tapa el árbol (hoja y=" + Math.round(sheetBox.y) +
-  ", árbol acaba y=" + Math.round(treeBox2.y + treeBox2.height) + ")");
+log(sheetBox.height < 320 && sheetBox.y > 844 * 0.52,
+  "barra de diseño mínima abajo, sin tapar el árbol (alto " + Math.round(sheetBox.height) +
+  "px, y=" + Math.round(sheetBox.y) + ")");
 log(await page.locator("#previewKeep").isVisible() && await page.locator("#previewBack").isVisible(),
   "Me lo quedo y Volver visibles sin scroll dentro de la hoja");
 await page.click("#previewBack");
@@ -389,11 +391,14 @@ await page.waitForSelector("#payBtn", { timeout: 10000 });
 const payText = await page.locator(".modal").innerText();
 log(payText.includes("PAGO SIMULADO") && payText.includes("no se cobra nada"), "pago claramente simulado (demo)");
 await page.click("#payBtn");
-await page.waitForSelector("#payDone", { timeout: 10000 });
-await page.click("#payDone");
-await page.waitForTimeout(1200);
-log(await page.locator('[data-style="lujo"][aria-pressed="true"]').count() === 1,
-  "estilo premium activado tras pago simulado");
+await page.waitForFunction(() => !document.querySelector(".modal"), { timeout: 10000 });
+await page.waitForTimeout(800);
+log(await page.locator('[data-style="lujo"][aria-pressed="true"]').count() === 1 &&
+    await page.locator("#payDone").count() === 0,
+  "tras pagar, directo a tu árbol sin ventana «ver mi árbol así»");
+const lujoCard = await page.locator('[data-style="lujo"]').innerText();
+log(lujoCard.includes("Tuyo") && !lujoCard.includes("3,99"),
+  "estilo comprado marcado ✓ Tuyo y sin precio: " + lujoCard.replace(/\n/g, " "));
 await page.reload({ waitUntil: "networkidle" });
 await page.waitForSelector("#ownerNav", { timeout: 15000 });
 log(await page.locator(".modal").count() === 0,
@@ -404,15 +409,31 @@ await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
 log(await page.locator('[data-style="lujo"][aria-pressed="true"]').count() === 1, "estilo premium guardado en el árbol");
 await page.screenshot({ path: "/tmp/arbol-lujo.png" });
-// volver al básico: también se previsualiza y se guarda con Me lo quedo, sin pago
+// volver al básico: gratis, se activa directo sin vista previa ni pago
 await page.locator('[data-style="clasico"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
 await page.click('[data-style="clasico"]');
-await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
-await page.click("#previewKeep");
-await page.waitForFunction(() => !document.querySelector("#previewKeep"));
-log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1 &&
-    await page.locator("#payBtn").count() === 0,
-  "vuelta al básico gratuito guardada sin pago");
+await page.waitForFunction(() =>
+  document.querySelector('[data-style="clasico"][aria-pressed="true"]'), null, { timeout: 10000 });
+await page.waitForTimeout(600);
+log(await page.locator("#previewKeep").count() === 0 &&
+    await page.locator("#payBtn").count() === 0 && await page.locator(".modal").count() === 0,
+  "básico gratuito activado directo, sin ventana ni caja");
+// y el premium ya comprado también: directo, sin precio ni pago, tras recargar
+await page.locator('[data-style="lujo"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
+await page.click('[data-style="lujo"]');
+await page.waitForFunction(() =>
+  document.querySelector('[data-style="lujo"][aria-pressed="true"]'), null, { timeout: 10000 });
+await page.waitForTimeout(600);
+const lujoCard2 = await page.locator('[data-style="lujo"]').innerText();
+log(await page.locator("#previewKeep").count() === 0 &&
+    await page.locator("#payBtn").count() === 0 && await page.locator(".modal").count() === 0 &&
+    lujoCard2.includes("Tuyo") && !lujoCard2.includes("3,99"),
+  "comprado persistente: se activa directo sin vista previa, precio ni caja");
+await page.locator('[data-style="clasico"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
+await page.click('[data-style="clasico"]');
+await page.waitForFunction(() =>
+  document.querySelector('[data-style="clasico"][aria-pressed="true"]'), null, { timeout: 10000 });
+await page.waitForTimeout(500);
 await page.click("#navStyle");
 log(await page.locator("#styleSection.open").count() === 0,
   "tocar Diseño otra vez cierra la hoja y deja ver el árbol entero");
@@ -423,6 +444,11 @@ await page.waitForSelector("#shareCardBtn", { timeout: 5000 });
 await page.click("#shareCardBtn");
 await page.waitForSelector("#photoBar", { timeout: 10000 });
 log(await page.evaluate(() => window.__photoMode()), "modo cámara abierto sobre el árbol real");
+const photoTree = await page.locator("#treeWrap").boundingBox();
+const photoBarBox = await page.locator("#photoBar").boundingBox();
+log(photoTree.height >= 800 && photoBarBox.height < 96,
+  "foto: árbol a pantalla completa y barra mínima de iconos (árbol " +
+  Math.round(photoTree.height) + "px, barra " + Math.round(photoBarBox.height) + "px)");
 await page.locator("#photoZoom").evaluate(e => { e.value = 115; e.dispatchEvent(new Event("input")); });
 await page.waitForTimeout(700);
 await page.screenshot({ path: "/tmp/arbol-camara.png" });
@@ -448,12 +474,50 @@ const bottomBright = await p2.evaluate(async b64 => {
   let green = 0;
   for (let i = 0; i < band.length; i += 4)
     if (band[i + 1] > 70 && band[i + 1] > band[i] * 1.25 && band[i + 1] > band[i + 2]) green++;
-  return { w: img.width, h: img.height, n, green };
+  const qr = x.getImageData(816, 1188, 216, 216).data; // QR esquina inferior
+  let qrWhite = 0, qrBlack = 0;
+  for (let i = 0; i < qr.length; i += 4) {
+    if (qr[i] > 240 && qr[i + 1] > 240 && qr[i + 2] > 240) qrWhite++;
+    if (qr[i] < 40 && qr[i + 1] < 50 && qr[i + 2] < 70) qrBlack++;
+  }
+  return { w: img.width, h: img.height, n, green, qrWhite, qrBlack };
 }, cardB64);
 log(bottomBright.w === 1080 && bottomBright.h === 1920 && bottomBright.n < 6000,
   "foto 1080x1920 con zona inferior limpia (píxeles claros abajo: " + bottomBright.n + ")");
 log(bottomBright.green > 20000,
   "la foto es el árbol 3D real con sus regalos (píxeles de copa: " + bottomBright.green + ")");
+log(bottomBright.qrWhite > 8000 && bottomBright.qrBlack > 4000,
+  "la foto lleva QR escaneable en la esquina (blanco " + bottomBright.qrWhite +
+  ", negro " + bottomBright.qrBlack + ")");
+
+// escritorio PC 1440x900: árbol grande protagonista, interfaz centrada
+const ctxDesk = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const pd = await ctxDesk.newPage(); await wire(pd);
+await pd.goto(LOCAL + "/", { waitUntil: "networkidle" });
+await pd.waitForTimeout(900);
+const deskTree = await pd.locator("#treeWrap").boundingBox();
+log(deskTree.width > 800 && deskTree.height > 560 && await pd.locator("#create").isVisible(),
+  "escritorio: árbol grande protagonista (" + Math.round(deskTree.width) + "x" +
+  Math.round(deskTree.height) + ") con landing centrada");
+await pd.screenshot({ path: "/tmp/arbol-escritorio.png" });
+for (let i = 0; i < 4; i++) {
+  await pd.goto(toLocal(page.url()), { waitUntil: "networkidle" });
+  if (await pd.locator("#ownerNav").count()) break;
+  console.log("escritorio dueño reintento", i, (await pd.locator("body").innerText()).slice(0, 160));
+  await pd.waitForTimeout(2500);
+}
+await pd.waitForSelector("#ownerNav", { timeout: 15000 });
+await pd.click("#navStyle");
+await pd.waitForSelector("#styleSection.open", { timeout: 5000 });
+await pd.waitForTimeout(700);
+const deskTree2 = await pd.locator("#treeWrap").boundingBox();
+const deskSheet = await pd.locator("#styleSection").boundingBox();
+log(deskTree2.width >= 1400 && deskTree2.height >= 880 && deskSheet.height < 320,
+  "escritorio en Diseño: árbol a fondo entero y barra mínima (" +
+  Math.round(deskTree2.width) + "x" + Math.round(deskTree2.height) +
+  ", barra " + Math.round(deskSheet.height) + "px)");
+await pd.screenshot({ path: "/tmp/arbol-escritorio-diseno.png" });
+await ctxDesk.close();
 
 // eliminar desde la hoja de regalos
 await page.click("#navGifts");

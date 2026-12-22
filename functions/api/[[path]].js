@@ -68,7 +68,7 @@ export async function onRequest(context) {
         id: token(9), owner: token(24), name,
         color: COLORS.includes(body.color) ? body.color : "dorado",
         style: STYLES.includes(body.style) ? body.style : "clasico",
-        gifts: [], created: Date.now(),
+        ownedStyles: ["clasico"], gifts: [], created: Date.now(),
       };
       await saveTree(env, tree);
       return json({ treeId: tree.id, owner: tree.owner, name: tree.name, color: tree.color, style: tree.style });
@@ -86,7 +86,9 @@ export async function onRequest(context) {
       }
       if (owner !== tree.owner)
         return json({ error: "Este enlace no es el de dueño de ese árbol." }, 403);
-      return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico", gifts: tree.gifts.map(publicGift) });
+      return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico",
+        ownedStyles: [...new Set(["clasico", ...(tree.ownedStyles || []), tree.style || "clasico"])],
+        gifts: tree.gifts.map(publicGift) });
     }
     if (route === "tree" && method === "PUT") {
       const body = await request.json().catch(() => ({}));
@@ -96,8 +98,14 @@ export async function onRequest(context) {
         return json({ error: "Este enlace no es el de dueño de ese árbol." }, 403);
       if (STYLES.includes(body.style)) tree.style = body.style;
       if (COLORS.includes(body.color)) tree.color = body.color;
+      // Estilos comprados (pago simulado): persistentes en el árbol, se
+      // activan directo sin volver a pasar por caja.
+      const owned = new Set(["clasico", ...(tree.ownedStyles || []), tree.style || "clasico"]);
+      if (Array.isArray(body.ownedStyles))
+        for (const id of body.ownedStyles) if (STYLES.includes(id)) owned.add(id);
+      tree.ownedStyles = [...owned];
       await saveTree(env, tree);
-      return json({ ok: true, style: tree.style || "clasico", color: tree.color });
+      return json({ ok: true, style: tree.style || "clasico", color: tree.color, ownedStyles: tree.ownedStyles });
     }
     if (route === "gift" && method === "GET") {
       const t = url.searchParams.get("token") || "";
