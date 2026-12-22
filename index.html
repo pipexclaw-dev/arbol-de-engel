@@ -350,6 +350,8 @@ body.gift-editor #musicBtn{display:none}
 }
 .tag{display:inline-block;background:#e8b64c2e;color:var(--gold2);border:1px solid #e8b64c77;
   border-radius:999px;padding:3px 12px;font-size:.84rem;font-weight:800;margin:2px}
+.tag.open{background:#1d7a3a;color:#d9ffe2;border-color:#35c759;box-shadow:0 0 10px #35c75966}
+.tag.closed{background:#e8b64c1f;color:#d9b878;border-color:#e8b64c55}
 footer{text-align:center;color:var(--muted);font-size:.9rem;margin-top:26px;line-height:1.6}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:5}
 .photoPrev{width:100%;border-radius:14px;margin-top:10px}
@@ -2238,7 +2240,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       gifts.map(g=>!!g.openedAt));
     listEl.innerHTML=gifts.length?gifts.map(g=>`
       <div class="gift-item">
-        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}${g.openedAt?`<span class="tag" title="Lo abrió el ${esc(fmtOpened(g.openedAt))}">👀 ABIERTO</span>`:'<span class="tag">⏳ SIN ABRIR</span>'}${g.hiddenNames?.length?`<span class="tag" title="No verá: ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}">👁️ NO VE ${g.hiddenNames.length}</span>`:""}
+        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}${g.openedAt?`<span class="tag open" title="Lo abrió el ${esc(fmtOpened(g.openedAt))}">👀 ABIERTO</span>`:'<span class="tag closed">⏳ SIN ABRIR</span>'}${g.hiddenNames?.length?`<span class="tag" title="No verá: ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}">👁️ NO VE ${g.hiddenNames.length}</span>`:""}
           <small>${OBJECTS[g.object]?.n||""} · ${g.openedAt?`👀 lo abrió el ${esc(fmtOpened(g.openedAt))}`:"⏳ todavía no lo ha abierto"} · ${g.hideName?"en el árbol su caja dice «Para ti»":"enlace secreto listo para enviar"}${g.hiddenNames?.length?` · no verá a ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}`:""}</small></div>
         <button class="mini" data-act="view" data-t="${g.token}">Ver</button>
         <button class="mini" data-act="send" data-t="${g.token}">Enviar</button>

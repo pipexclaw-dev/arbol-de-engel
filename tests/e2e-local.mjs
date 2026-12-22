@@ -416,8 +416,10 @@ log(JSON.stringify(await page.evaluate(() => window.__giftOpened())) === "[true,
 await page.click("#navGifts");
 const openedList = await page.locator("#giftList").innerText();
 log(openedList.includes("👀 ABIERTO") && openedList.includes("lo abrió el") &&
-    openedList.includes("⏳ SIN ABRIR"),
-  "lista del dueño: 👀 ABIERTO con fecha y ⏳ SIN ABRIR de un vistazo");
+    openedList.includes("⏳ SIN ABRIR") &&
+    await page.locator("#giftList .tag.open").count() === 1 &&
+    await page.locator("#giftList .tag.closed").count() >= 1,
+  "lista del dueño: 👀 ABIERTO en verde con fecha y ⏳ SIN ABRIR de un vistazo");
 await page.click("#navHome");
 log(!letter.includes("❦") && !letter.includes("✦"), "carta real sin ❦ ✦ ❦");
 log(await p2.locator(".letter img").isVisible(), "foto visible en la carta");
