@@ -56,3 +56,11 @@ Proyecto del pilar **Actitud** de ENGEL (relaciones, gratitud, ser mejor
 persona), con toque de **Tiempo** (disfrutar la existencia con los suyos).
 No es un proyecto de ingresos de momento; si algún día genera ingresos, se
 reclasifica.
+
+## Pruebas: nunca contra producción
+
+Regla desde el 2026-12-22: el e2e corre **en local** (`node tests/e2e-local.mjs`),
+con la API real y un KV en memoria. Probar contra producción disparó el
+aviso de límite diario de escrituras KV de Cloudflare (1.000/día en el plan
+gratis). Producción solo se comprueba con GET de lectura (landing y regalo
+de ejemplo). El e2e rechaza `BASE_URL` a propósito.

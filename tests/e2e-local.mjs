@@ -1,9 +1,19 @@
-// Prueba de flujo completo en producción, viewport móvil.
-// Uso: BASE_URL=https://miarbol.pages.dev node tests/e2e-produccion.mjs
+// Prueba de flujo completo EN LOCAL, viewport móvil + escritorio.
+// Uso: node tests/e2e-local.mjs
+// REGLA (2026-12-22, tras el aviso de límite diario KV de Cloudflare):
+// las pruebas NUNCA tocan producción. La página se sirve en local y la
+// API real (functions/api) corre aquí mismo con un KV en memoria.
+// Producción solo se comprueba con GET de lectura (landing/ejemplo).
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-core");
 import fs from "node:fs";
-
-const BASE = process.env.BASE_URL || "https://miarbol.pages.dev";
+import { onRequest } from "../functions/api/[[path]].js";
+if (process.env.BASE_URL) throw new Error("BASE_URL prohibido: el e2e es local, no contra producción");
+const kvMem = new Map();
+const envLocal = { KV: {
+  get: async k => kvMem.has(k) ? kvMem.get(k) : null,
+  put: async (k, v) => { kvMem.set(k, v); },
+  delete: async k => { kvMem.delete(k); },
+} };
 const exe = fs.readdirSync(process.env.HOME + "/.cache/ms-playwright")
   .filter(d => d.startsWith("chromium")).sort().pop();
 const browser = await chromium.launch({
@@ -11,14 +21,25 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 const log = (ok, msg) => { console.log((ok ? "✅ " : "❌ ") + msg); if (!ok) process.exitCode = 1; };
-// El Chromium de la VM no sale a internet: se sirve la página en local y
-// las llamadas /api se reenvían a producción con fetch de Node.
+// Todo en local: página estática + API real con KV en memoria.
 import http from "node:http";
 const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url));
 const ogPng = fs.readFileSync(new URL("../og.png", import.meta.url));
 const musicaMp3 = fs.readFileSync(new URL("../musica.mp3", import.meta.url));
 const threeJs = fs.readFileSync(new URL("../vendor/three.module.min.js", import.meta.url));
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
+  if (req.url.startsWith("/api/")) {
+    const chunks = []; for await (const c of req) chunks.push(c);
+    const body = Buffer.concat(chunks);
+    const request = new Request("http://127.0.0.1" + req.url, {
+      method: req.method,
+      headers: { "content-type": req.headers["content-type"] || "application/json" },
+      body: ["GET", "HEAD"].includes(req.method) ? undefined : body,
+    });
+    const r = await onRequest({ request, env: envLocal });
+    res.writeHead(r.status, { "content-type": "application/json; charset=utf-8" });
+    return res.end(await r.text());
+  }
   if (req.url.startsWith("/vendor/fonts/")) {
     const f = new URL(".." + req.url.split("?")[0], import.meta.url);
     res.writeHead(200, { "content-type": "font/woff2" }); return res.end(fs.readFileSync(f));
@@ -30,15 +51,8 @@ const server = http.createServer((req, res) => {
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
 const LOCAL = `http://127.0.0.1:${server.address().port}`;
-async function wire(page) {
-  await page.route("**/api/**", async route => {
-    const req = route.request();
-    const url = BASE + new URL(req.url()).pathname + new URL(req.url()).search;
-    const r = await fetch(url, { method: req.method(), headers: { "content-type": "application/json" }, body: req.postData() || undefined });
-    route.fulfill({ status: r.status, contentType: "application/json", body: await r.text() });
-  });
-}
-const toLocal = u => u.replace(BASE, LOCAL);
+async function wire(page) { /* local: /api lo sirve este mismo servidor */ }
+const toLocal = u => u.replace("https://miarbol.pages.dev", LOCAL);
 // Girar el árbol arrastrando hasta dejar la cajita i de frente y tocarla
 async function tapGiftBox(pg, i) {
   await pg.evaluate(() => scrollTo(0, 0));
