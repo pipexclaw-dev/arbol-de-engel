@@ -18,6 +18,10 @@ const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url));
 const ogPng = fs.readFileSync(new URL("../og.png", import.meta.url));
 const threeJs = fs.readFileSync(new URL("../vendor/three.module.min.js", import.meta.url));
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith("/vendor/fonts/")) {
+    const f = new URL(".." + req.url.split("?")[0], import.meta.url);
+    res.writeHead(200, { "content-type": "font/woff2" }); return res.end(fs.readFileSync(f));
+  }
   if (req.url.startsWith("/vendor/")) { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(threeJs); }
   if (req.url.startsWith("/og.png")) { res.writeHead(200, { "content-type": "image/png" }); return res.end(ogPng); }
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(indexHtml);
@@ -44,8 +48,22 @@ log(await page.locator("#create").isVisible(), "raíz: crear árbol visible");
 log(await page.locator("#colors .dot").count() === 5, "color de luces como 5 círculos de colores");
 log(await page.locator("#styleGallery .style-card").count() === 8, "galería con 8 estilos del árbol");
 log((await page.locator("#styleGallery").innerText()).includes("Clásico dorado"), "estilo básico Clásico dorado presente");
-// pago simulado de un premium en la raíz
+// premium en la raíz: primero VISTA PREVIA puesta, sin pago todavía
 await page.click('[data-style="neon"]');
+await page.waitForSelector("#previewBar", { timeout: 10000 });
+log(await page.locator("#payBtn").count() === 0, "vista previa antes de pagar: aún no hay pago");
+log((await page.locator("#previewBar").innerText()).includes("Vista previa") ||
+    (await page.locator(".previewTag").innerText()).includes("Vista previa"),
+  "aviso de vista previa visible sobre el árbol");
+await page.screenshot({ path: "/tmp/arbol-preview.png" });
+await page.click("#previewBack");
+await page.waitForFunction(() => !document.querySelector("#previewBar"));
+log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1,
+  "volver a mi estilo restaura el básico sin guardar");
+// ahora sí: previsualizar y quedarse -> pago simulado
+await page.click('[data-style="neon"]');
+await page.waitForSelector("#previewKeep", { timeout: 10000 });
+await page.click("#previewKeep");
 await page.waitForSelector("#payBtn", { timeout: 10000 });
 const payText = await page.locator(".modal").innerText();
 log(payText.includes("PAGO SIMULADO") && payText.includes("no se cobra nada"), "pago claramente simulado (demo)");
@@ -86,9 +104,17 @@ await page.setInputFiles("#photo", new URL("../og.png", import.meta.url).pathnam
 await page.waitForSelector("#photoPrev:not(.hidden)", { timeout: 10000 });
 log(true, "foto reducida en el móvil y previsualizada");
 await page.click("#saveGift");
-await page.waitForSelector("#copyGift", { timeout: 15000 });
-const giftUrl = (await page.locator("#savedBox .linkbox").innerText()).trim();
+await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
+const giftUrl = (await page.locator("#justSaved .linkbox").innerText()).trim();
 log(giftUrl.includes("regalo="), "regalo guardado con enlace único");
+await page.waitForTimeout(1400); // scroll + giro hasta la cajita
+const treeBox = await page.locator("#treeWrap").boundingBox();
+const justText = await page.locator("#justSavedCard").innerText();
+log(treeBox && treeBox.y < 500 && justText.includes("¡Regalo creado!") &&
+    justText.includes("Enviar por WhatsApp"),
+  "tras crear aterriza en el árbol con el bloque de compartir ese regalo");
+log(await page.locator("#savedBox").innerText().then(t => t.trim() === ""),
+  "no se queda en el formulario de regalo nuevo");
 await page.screenshot({ path: "/tmp/arbol-panel.png" });
 
 // sección compartir: imagen vs enlace del árbol vs enlace de regalo
@@ -115,6 +141,12 @@ log(letter.includes("Gracias por este año") && letter.includes("Persona Prueba"
 log(await p2.locator(".letter img").isVisible(), "foto visible en la carta");
 log(await p2.locator("#obj3d").isVisible(), "objeto 3D girando en la carta");
 log(letter.includes("Faro"), "objeto elegido (Faro) guardado con el regalo");
+const order = [letter.indexOf("Gracias por este año"), letter.indexOf("Nuestro símbolo"),
+  letter.indexOf("Para que la guardes")];
+log(order[0] > -1 && order[0] < order[1] && order[1] < order[2],
+  "orden de la carta: mensaje -> Nuestro símbolo -> foto");
+const letterFont = await p2.locator(".letter h2").evaluate(e => getComputedStyle(e).fontFamily);
+log(letterFont.includes("Dancing Script"), "carta-pergamino con cursiva (" + letterFont + ")");
 await p2.screenshot({ path: "/tmp/arbol-carta.png" });
 log(await p2.getByText("Crea tu propio árbol con tus propios regalos").isVisible(), "botón viral visible");
 
@@ -137,14 +169,23 @@ await page.bringToFront();
 await page.click('[data-act="edit"]');
 await page.fill("#thanks", "Gracias editado.");
 await page.click("#saveGift");
-await page.waitForSelector("#copyGift", { timeout: 15000 });
+await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
 await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
 await p2.click("#giftBox", { force: true });
 await p2.waitForSelector(".letter");
 log((await p2.locator(".letter").innerText()).includes("Gracias editado"), "edición reflejada en el enlace");
 
-// estilo premium en el panel: pago simulado y guardado
+// estilo premium en el panel: previsualizar, cancelar sin guardar...
 await page.click('[data-style="lujo"]');
+await page.waitForSelector("#previewBar", { timeout: 10000 });
+await page.click("#previewBack");
+await page.waitForFunction(() => !document.querySelector("#previewBar"));
+log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1,
+  "cancelar la vista previa en el panel no guarda el premium");
+// ...y previsualizar, quedarse, pago simulado y guardado
+await page.click('[data-style="lujo"]');
+await page.waitForSelector("#previewKeep", { timeout: 10000 });
+await page.click("#previewKeep");
 await page.waitForSelector("#payBtn", { timeout: 10000 });
 await page.click("#payBtn");
 await page.waitForSelector("#payDone", { timeout: 10000 });
@@ -157,15 +198,22 @@ await page.screenshot({ path: "/tmp/arbol-lujo.png" });
 await page.click('[data-style="clasico"]');
 await page.waitForTimeout(800);
 
-// tarjeta compartible (descarga en headless sin share nativo)
+// foto real del árbol: modo cámara, encuadre y captura (descarga en headless)
+await page.click("#shareCardBtn");
+await page.waitForSelector("#photoBar", { timeout: 10000 });
+log(await page.evaluate(() => window.__photoMode()), "modo cámara abierto sobre el árbol real");
+await page.locator("#photoZoom").evaluate(e => { e.value = 115; e.dispatchEvent(new Event("input")); });
+await page.waitForTimeout(700);
+await page.screenshot({ path: "/tmp/arbol-camara.png" });
 const [download] = await Promise.all([
   page.waitForEvent("download", { timeout: 15000 }),
-  page.click("#shareCardBtn"),
+  page.click("#takePhoto"),
 ]);
+log(await page.evaluate(() => !window.__photoMode()), "modo cámara cerrado tras la foto");
 const dlPath = "/tmp/tarjeta-arbol.png";
 await download.saveAs(dlPath);
-log(fs.statSync(dlPath).size > 50000, "tarjeta vertical generada (" + fs.statSync(dlPath).size + " bytes)");
-// zona inferior de la tarjeta limpia (sin texto quemado): solo copos de nieve
+log(fs.statSync(dlPath).size > 50000, "foto vertical del árbol real generada (" + fs.statSync(dlPath).size + " bytes)");
+// zona inferior limpia (sin texto quemado) y árbol 3D real en la banda central
 const cardB64 = fs.readFileSync(dlPath).toString("base64");
 const bottomBright = await p2.evaluate(async b64 => {
   const img = new Image();
@@ -175,10 +223,16 @@ const bottomBright = await p2.evaluate(async b64 => {
   const d = x.getImageData(0, img.height - 300, img.width, 300).data;
   let n = 0;
   for (let i = 0; i < d.length; i += 4) if (d[i] > 170 && d[i + 1] > 170 && d[i + 2] > 140) n++;
-  return { w: img.width, h: img.height, n };
+  const band = x.getImageData(240, 700, 600, 700).data; // copa del árbol real
+  let green = 0;
+  for (let i = 0; i < band.length; i += 4)
+    if (band[i + 1] > 70 && band[i + 1] > band[i] * 1.25 && band[i + 1] > band[i + 2]) green++;
+  return { w: img.width, h: img.height, n, green };
 }, cardB64);
 log(bottomBright.w === 1080 && bottomBright.h === 1920 && bottomBright.n < 6000,
-  "tarjeta 1080x1920 con zona inferior limpia (píxeles claros abajo: " + bottomBright.n + ")");
+  "foto 1080x1920 con zona inferior limpia (píxeles claros abajo: " + bottomBright.n + ")");
+log(bottomBright.green > 20000,
+  "la foto es el árbol 3D real con sus regalos (píxeles de copa: " + bottomBright.green + ")");
 
 // eliminar
 await page.click('[data-act="del"]');

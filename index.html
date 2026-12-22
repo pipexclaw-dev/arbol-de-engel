@@ -16,6 +16,12 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
 <style>
+@font-face{font-family:"Dancing Script";src:url("vendor/fonts/dancing-script-600.woff2") format("woff2");
+  font-weight:600;font-display:swap}
+@font-face{font-family:"Cormorant Garamond";src:url("vendor/fonts/cormorant-500.woff2") format("woff2");
+  font-weight:500;font-display:swap}
+@font-face{font-family:"Cormorant Garamond";src:url("vendor/fonts/cormorant-italic-500.woff2") format("woff2");
+  font-weight:500;font-style:italic;font-display:swap}
 /* Dirección de diseño: premium oscuro dorado de los mockups de ENGEL.
    Azul noche profundo, dorado cálido, serif elegante para el título,
    cinta «Para mis seres queridos» y el árbol 3D como único protagonista.
@@ -111,20 +117,72 @@ textarea{min-height:84px;resize:vertical}
   animation:bob 2.2s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
 @media (prefers-reduced-motion:reduce){#giftBox{animation:none}}
-.letter{background:linear-gradient(180deg,#fffaf0,#ffeecd);color:#3d2b12;
-  border-radius:var(--radius);padding:24px 22px;margin:16px 0;box-shadow:0 18px 40px #0008}
-.letter h2{margin:.1em 0 .4em;font-family:var(--serif)}
-.letter p{line-height:1.65;white-space:pre-wrap}
-.letter img{width:100%;border-radius:14px;margin:10px 0}
-.letter .from{text-align:right;font-style:italic;margin-top:14px}
+/* Carta-pergamino: papel envejecido con manchas, doble filete dorado,
+   cursiva preciosa para saludos/firma y serif de carta para el mensaje. */
+.letter{position:relative;color:#4a2f18;margin:18px 0;padding:34px 26px 78px;
+  border-radius:6px 22px 8px 26px/26px 8px 22px 6px;
+  background:
+    radial-gradient(220px 150px at 12% 8%,#d9a85c33,transparent 70%),
+    radial-gradient(260px 180px at 88% 92%,#b97e3530,transparent 70%),
+    radial-gradient(140px 100px at 82% 14%,#c98f3f26,transparent 70%),
+    repeating-linear-gradient(0deg,#00000008 0 1px,transparent 1px 5px),
+    linear-gradient(175deg,#f7e7c3,#f1dcb0 45%,#ecd3a0 78%,#f4e2ba);
+  box-shadow:inset 0 0 0 2px #b98c4655,inset 0 0 0 7px #f7e7c3,inset 0 0 0 9px #b98c4680,
+    inset 0 0 46px #a97a3540,0 22px 46px #000a}
+.letter h2{margin:.05em 0 .25em;text-align:center;
+  font-family:"Dancing Script","Segoe Script",cursive;font-weight:600;
+  font-size:2.35rem;line-height:1.15;color:#6b3a12}
+.letter .ornament{text-align:center;color:#a97a35;font-size:1.05rem;letter-spacing:.55em;margin:2px 0 10px}
+.letter p{font-family:"Cormorant Garamond",Georgia,serif;font-size:1.32rem;font-weight:500;
+  line-height:1.58;white-space:pre-wrap;margin:.55em 0}
+.letter .from{text-align:right;margin-top:18px;
+  font-family:"Dancing Script","Segoe Script",cursive;font-size:1.9rem;color:#6b3a12}
+.letter .seal{position:absolute;right:22px;bottom:20px;width:52px;height:52px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#d84a5a,#9e1b32 68%,#7c1226);
+  color:#ffe3c2;display:flex;align-items:center;justify-content:center;
+  font-family:"Dancing Script",cursive;font-size:1.55rem;transform:rotate(-9deg);
+  box-shadow:inset 0 0 0 3px #ffffff2b,inset 0 -5px 9px #0006,0 5px 12px #0007}
+.symbolBlock{text-align:center;margin:22px 0 4px;padding-top:16px;
+  border-top:1px solid #b98c4655}
+.symbolBlock .preamble{font-family:"Dancing Script","Segoe Script",cursive;
+  font-size:1.95rem;color:#6b3a12;margin:0}
+.symbolBlock .objName{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;
+  font-size:1.3rem;margin:2px 0 0}
+.symbolBlock .objMean{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;
+  font-size:1.22rem;color:#7a5326;margin:2px 0 0}
 #obj3d{width:200px;height:200px;margin:0 auto;display:block}
+.letterPhoto{margin:24px 4px 6px;background:#fffdf6;padding:10px 10px 34px;
+  transform:rotate(-1.6deg);box-shadow:0 12px 26px #6b4a1e55;border-radius:3px}
+.letterPhoto img{width:100%;display:block;border-radius:2px}
+.letterPhoto figcaption{text-align:center;margin-top:8px;color:#7a5326;
+  font-family:"Dancing Script","Segoe Script",cursive;font-size:1.45rem}
+/* Recién creado: verlo en el árbol y compartirlo, junto al árbol */
+#justSaved .card{border-color:#e8b64c;box-shadow:0 0 0 3px #e8b64c44,0 14px 34px #0006}
+/* Modo cámara: foto real del árbol 3D */
+#treeWrap.photo-mode{outline:2px solid #ffffffcc;outline-offset:6px;border-radius:18px;height:min(50dvh,440px)}
+#treeWrap.photo-mode::before,#treeWrap.photo-mode::after{content:"";position:absolute;z-index:3;
+  width:34px;height:34px;border:4px solid var(--gold2);pointer-events:none}
+#treeWrap.photo-mode::before{top:-14px;left:-14px;border-right:0;border-bottom:0;border-radius:14px 0 0 0}
+#treeWrap.photo-mode::after{bottom:-14px;right:-14px;border-left:0;border-top:0;border-radius:0 0 14px 0}
+#treeWrap.photo-mode .dragHint{background:#000000aa}
+#photoBar,#previewBar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:30;
+  width:min(540px,calc(100vw - 24px));background:#0b1e36f2;color:#fff7e8;
+  border:1px solid #e8b64c88;border-radius:20px;padding:14px 16px 16px;
+  box-shadow:0 18px 44px #000b;backdrop-filter:blur(8px)}
+#photoBar .barTitle,#previewBar .barTitle{font-weight:800;text-align:center;margin:0 0 4px}
+#photoBar .hint,#previewBar .hint{color:#c9d8ea;text-align:center}
+#photoBar input[type=range]{width:100%;accent-color:var(--gold);margin:10px 0 2px;height:32px}
+#photoBar .btn,#previewBar .btn{margin-top:10px}
+.previewTag{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:3;
+  background:#ffd166;color:#4a2f00;font-weight:900;border-radius:999px;padding:5px 16px;
+  font-size:.86rem;box-shadow:0 6px 16px #0008;white-space:nowrap}
 .tag{display:inline-block;background:#e8b64c2e;color:var(--gold2);border:1px solid #e8b64c77;
   border-radius:999px;padding:3px 12px;font-size:.84rem;font-weight:800;margin:2px}
 footer{text-align:center;color:var(--muted);font-size:.9rem;margin-top:26px;line-height:1.6}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:5}
 .photoPrev{width:100%;border-radius:14px;margin-top:10px}
 /* Pago simulado */
-.modal{position:fixed;inset:0;z-index:20;background:#020a18cc;display:flex;
+.modal{position:fixed;inset:0;z-index:40;background:#020a18cc;display:flex;
   align-items:flex-end;justify-content:center;padding:0}
 .modal .sheet{background:#0e2a4a;color:#fff7e8;width:min(560px,100%);border-radius:24px 24px 0 0;
   padding:24px 22px 30px;box-shadow:0 -18px 50px #000a;max-height:92dvh;overflow:auto}
@@ -249,8 +307,13 @@ function applyStyleVars(){
 /* ---------- Escena 3D (three.js): árbol que se gira con el dedo ---------- */
 const canvas=$("#tree3d");
 let renderer,scene,camera,world,snowPts,lightsGroup,starMesh;
-let rotY=0.5,velY=reduced?0:0.0035,dragging=false,lastX=0,lastInteract=0,tilt=0;
+let rotY=0.5,velY=reduced?0:0.0035,dragging=false,lastX=0,lastY=0,lastInteract=0;
+let camZoom=1,camLift=0,photoMode=false,highlightIdx=-1,giftAngles=[];
+let savedStyle="clasico",previewStyle=null,prevStyle=null;
+const ownedStyles=new Set(["clasico"]);
 window.__treeRot=()=>rotY;
+window.__photoMode=()=>photoMode;
+window.__previewStyle=()=>previewStyle;
 try{
   renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
 }catch(e){ canvas.replaceWith(Object.assign(document.createElement("p"),
@@ -264,18 +327,19 @@ if(renderer){
   const dir=new THREE.DirectionalLight(0xffffff,1.6);dir.position.set(4,8,6);scene.add(dir);
   const warm=new THREE.PointLight(0xffd166,18,16);warm.position.set(0,3.4,2.6);scene.add(warm);
   world=new THREE.Group();scene.add(world);
-  const resize=()=>{
+  var resizeTree=()=>{
     const w=canvas.clientWidth||360,h=canvas.clientHeight||440;
     renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   };
-  new ResizeObserver(resize).observe(canvas);resize();
+  new ResizeObserver(()=>{if(!window.__capturing)resizeTree();}).observe(canvas);resizeTree();
   // Girar con dedo/ratón para buscar tu nombre en las cajitas
-  canvas.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;velY=0;
+  canvas.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;velY=0;
     canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener("pointermove",e=>{
     if(!dragging)return;
-    const dx=e.clientX-lastX;lastX=e.clientX;
+    const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
     rotY+=dx*0.012;velY=dx*0.012;lastInteract=performance.now();
+    if(photoMode)camLift=Math.max(-1.1,Math.min(1.1,camLift+dy*0.006)); // encuadre vertical
   });
   const endDrag=()=>{dragging=false;lastInteract=performance.now();};
   canvas.addEventListener("pointerup",endDrag);
@@ -287,6 +351,8 @@ if(renderer){
       if(!reduced&&now-lastInteract>2800)rotY+=0.0035; // giro suave en reposo
     }
     world.rotation.y=rotY;
+    camera.position.set(0,3.2+camLift,11.8/camZoom);
+    camera.lookAt(0,2.35+camLift*0.55,0);
     if(starMesh){starMesh.rotation.y=now/1400;
       const p=1+Math.sin(now/500)*0.07;starMesh.scale.setScalar(p);}
     if(lightsGroup)lightsGroup.children.forEach((l,i)=>{
@@ -423,14 +489,22 @@ function buildTree(){
   // cajitas con etiqueta de nombre, en anillo: gira y busca el tuyo
   const names=giftNames.slice(0,30);
   const shown=names.length?names:["Mamá","Carlos","Lucía","Sofía"];
+  giftAngles=[];
   shown.forEach((name,i)=>{
     const ring=i<12?0:1,idx=ring?i-12:i,count=ring?Math.min(shown.length-12,18):Math.min(shown.length,12);
     const a=(idx/Math.max(count,1))*Math.PI*2+(ring?.26:0);
+    giftAngles[i]=a;
     const r=ring?3.05:2.62;
     const box=giftBox(s.boxes[i%s.boxes.length],names.length?name:null);
     box.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
     box.rotation.y=-a+Math.PI/2;
     if(ring)box.scale.setScalar(.82);
+    if(i===highlightIdx&&names.length){ // la recién creada, señalada
+      const halo=new THREE.Mesh(new THREE.TorusGeometry(.78,.045,10,40),
+        mat("#ffd166",{emissive:"#ffb703",emissiveIntensity:1.6,roughness:.3}));
+      halo.rotation.x=Math.PI/2;halo.position.y=.06;box.add(halo);
+      box.scale.multiplyScalar(1.16);
+    }
     world.add(box);
   });
   // nieve
@@ -448,9 +522,24 @@ function setTree(name,color,names,style){
   $("#title").textContent="El árbol de "+name;
   document.title="El árbol de "+name+" — regalos para tus seres queridos";
   if(color&&PALETTES[color])curColor=color;
-  if(style&&STYLES[style])curStyle=style;
+  if(style&&STYLES[style]){savedStyle=style;ownedStyles.add(style);
+    if(!previewStyle)curStyle=style;}
   giftNames=names||[];
   buildTree();
+}
+/* Girar el árbol hasta dejar una cajita de frente, con su etiqueta visible */
+function focusGift(index){
+  if(index<0||giftAngles[index]==null)return;
+  highlightIdx=index;buildTree();
+  const target=giftAngles[index]-Math.PI/2;
+  let delta=((target-rotY)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
+  const from=rotY,t0=performance.now(),dur=reduced?1:950;
+  velY=0;lastInteract=performance.now()+6000; // que no se mueva solo al llegar
+  (function step(now){
+    const t=Math.min((now-t0)/dur,1),e=1-Math.pow(1-t,3);
+    rotY=from+delta*e;
+    if(t<1)requestAnimationFrame(step);
+  })(t0);
 }
 buildTree();
 
@@ -666,7 +755,7 @@ function styleGalleryHTML(selected){
         <span class="pr" style="display:block">${s.price===0?"<b>Gratis</b> · el básico":`<b>${fmtPrice(s.price)}</b> · premium`}</span></span>
       </button>`).join("")}
   </div>
-  <p class="hint" style="margin-top:10px">Los estilos premium se activan con un <strong>pago simulado</strong>: es una demo, no se cobra nada de verdad.</p>`;
+  <p class="hint" style="margin-top:10px">Toca un estilo premium para <strong>verlo puesto en tu árbol</strong> antes de decidir. Si te lo quedas, el pago es simulado: es una demo, no se cobra nada de verdad.</p>`;
 }
 /* Pantalla breve de pago SIMULADO: sin pasarela, sin tarjeta real.
    Al «pagar» se activa el diseño. Claro en la UI que es demo. */
@@ -706,16 +795,61 @@ function simulatedPayment(styleId){
     };
   });
 }
-async function pickStyle(styleId,apply){
-  if(STYLES[styleId].price>0&&styleId!==curStyle){
-    const ok=await simulatedPayment(styleId);
-    if(!ok)return false;
-  }
-  curStyle=styleId;buildTree();
+function markGallery(id){
   document.querySelectorAll("#styleGallery .style-card").forEach(c=>
-    c.setAttribute("aria-pressed",c.dataset.style===styleId));
-  if(apply)await apply(styleId);
+    c.setAttribute("aria-pressed",c.dataset.style===id));
+}
+function hidePreviewBar(){$("#previewBar")?.remove();$(".previewTag")?.remove();}
+function showPreviewBar(styleId,onKeep,onBack){
+  hidePreviewBar();
+  const s=STYLES[styleId];
+  const tag=document.createElement("span");tag.className="previewTag";
+  tag.textContent="👀 Vista previa · aún no es tuyo";
+  $("#treeWrap").appendChild(tag);
+  const bar=document.createElement("div");bar.id="previewBar";bar.setAttribute("role","dialog");
+  bar.setAttribute("aria-label","Vista previa del estilo "+s.n);
+  bar.innerHTML=`<p class="barTitle">Así se ve «${esc(s.n)}» en tu árbol</p>
+    <p class="hint">Gíralo y míralo bien. Nadie paga sin verlo puesto: el pago es simulado (demo, 0,00 € reales).</p>
+    <button class="btn btn-gold" id="previewKeep">Me lo quedo · simular pago de ${fmtPrice(s.price)}</button>
+    <button class="btn btn-ghost" id="previewBack">Volver a mi estilo</button>`;
+  document.body.appendChild(bar);
+  $("#previewKeep").onclick=onKeep;
+  $("#previewBack").onclick=onBack;
+}
+/* Premium: primero se previsualiza puesto en el árbol; solo al pulsar
+   «Me lo quedo» llega el pago simulado y se guarda. Cancelar restaura. */
+async function pickStyle(styleId,apply,ownedKey){
+  if(ownedKey){try{JSON.parse(localStorage.getItem(ownedKey)||"[]")
+    .forEach(id=>ownedStyles.add(id));}catch{}}
+  const rememberOwned=()=>{ownedStyles.add(styleId);
+    if(ownedKey)try{localStorage.setItem(ownedKey,JSON.stringify([...ownedStyles]));}catch{}};
+  if(styleId===curStyle&&!previewStyle)return true;
+  if(STYLES[styleId].price===0||ownedStyles.has(styleId)){
+    previewStyle=null;prevStyle=null;hidePreviewBar();
+    curStyle=styleId;savedStyle=styleId;buildTree();markGallery(styleId);
+    if(apply)await apply(styleId);
+    $("#treeWrap").scrollIntoView({behavior:"smooth",block:"center"});
+    return true;
+  }
+  if(!previewStyle)prevStyle=savedStyle;
+  previewStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
   $("#treeWrap").scrollIntoView({behavior:"smooth",block:"center"});
+  showPreviewBar(styleId,
+    async()=>{ // Me lo quedo -> ahora sí, pago simulado
+      const ok=await simulatedPayment(styleId);
+      if(!ok)return; // sigue en vista previa, puede volver
+      rememberOwned();
+      previewStyle=null;prevStyle=null;hidePreviewBar();
+      savedStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
+      if(apply)await apply(styleId);
+      $("#treeWrap").scrollIntoView({behavior:"smooth",block:"center"});
+    },
+    ()=>{ // Volver a mi estilo: restaura sin guardar nada
+      const back=prevStyle||savedStyle;
+      previewStyle=null;prevStyle=null;hidePreviewBar();
+      curStyle=back;savedStyle=back;buildTree();markGallery(back);
+      $("#styleSection,#app .card")?.scrollIntoView({behavior:"smooth",block:"center"});
+    });
   return true;
 }
 
@@ -768,62 +902,70 @@ function colorsHTML(selected){
   </div>`;
 }
 
-/* ---------- Tarjeta vertical compartible 1080x1920 ----------
-   Sin texto en la zona inferior: ahí va el pie del estado de WhatsApp. */
-function shareCardBlob(name,names){
+/* ---------- Foto real de tu árbol (modo cámara) ----------
+   Nada de árbol genérico dibujado: se captura el canvas 3D real, con
+   sus regalos y etiquetas, en vertical para estados. Zona inferior
+   limpia para el pie de WhatsApp. */
+let photoName="";
+function enterPhotoMode(name){
+  if(!renderer){alert("Tu navegador no cargó el árbol 3D.");return;}
+  photoName=name;photoMode=true;camZoom=.92;camLift=0;
+  $("#treeWrap").classList.add("photo-mode");
+  $(".dragHint").textContent="↔ Gira tu árbol · ↕ encuadra · elige tu foto";
+  $("#photoBar")?.remove();
+  const bar=document.createElement("div");bar.id="photoBar";bar.setAttribute("role","dialog");
+  bar.setAttribute("aria-label","Modo cámara: foto de mi árbol");
+  bar.innerHTML=`<p class="barTitle">📸 Foto de tu árbol de verdad</p>
+    <p class="hint">Gíralo hasta que se vean tus cajitas y toma la foto.</p>
+    <input type="range" id="photoZoom" min="70" max="160" value="92" aria-label="Zoom de la foto">
+    <div class="row"><button class="btn btn-gold" id="takePhoto" style="flex:1.7">📸 Tomar foto y compartir</button>
+    <button class="btn btn-ghost" id="cancelPhoto">Cancelar</button></div>`;
+  document.body.appendChild(bar);
+  $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});
+  $("#photoZoom").addEventListener("input",e=>{camZoom=e.target.value/100;});
+  $("#cancelPhoto").onclick=exitPhotoMode;
+  $("#takePhoto").onclick=async()=>{
+    const btn=$("#takePhoto");btn.disabled=true;btn.textContent="Tomando tu foto… 📸";
+    try{await shareTreePhoto(photoName);}
+    finally{exitPhotoMode();}
+  };
+}
+function exitPhotoMode(){
+  photoMode=false;camZoom=1;camLift=0;
+  $("#treeWrap").classList.remove("photo-mode");
+  $(".dragHint").textContent="↔ Arrastra para girar el árbol";
+  $("#photoBar")?.remove();
+  if(renderer)resizeTree();
+}
+function treePhotoBlob(name){
   return new Promise(res=>{
     const c=document.createElement("canvas");c.width=1080;c.height=1920;
-    const x=c.getContext("2d"),s=S(),palette=PALETTES[curColor];
+    const x=c.getContext("2d"),s=S();
     const g=x.createLinearGradient(0,0,0,1920);
     g.addColorStop(0,s.bg[1]);g.addColorStop(1,s.bg[0]);
     x.fillStyle=g;x.fillRect(0,0,1080,1920);
-    if(s.snow)for(let i=0;i<260;i++){x.fillStyle=`rgba(255,255,255,${.25+Math.random()*.7})`;
-      x.beginPath();x.arc(Math.random()*1080,Math.random()*1920,1+Math.random()*3.4,0,6.29);x.fill();}
     x.textAlign="center";x.fillStyle=s.light?"#9a6b14":"#ffd166";
-    x.font="italic 600 46px Georgia,serif";
-    x.fillText("Para mis seres queridos",540,170);
-    x.fillStyle=s.ink;x.font="700 92px Georgia,serif";
-    x.fillText("El árbol de",540,292);
-    x.fillStyle=s.light?"#9a6b14":"#ffd166";x.font="700 118px Georgia,serif";
-    x.fillText(name.slice(0,16),540,424);
-    const cx=540,top=560,bot=1390;
-    for(let layer=0;layer<7;layer++){
-      const t1=Math.min((layer+1.35)/7,1),y0=top+(bot-top)*(layer/7),
-        y1=top+(bot-top)*t1,r1=60+400*t1;
-      x.fillStyle=s.tree[layer%3];
-      x.beginPath();x.moveTo(cx,y0-40);
-      x.quadraticCurveTo(cx-r1,y1-50,cx-r1*.92,y1);
-      x.quadraticCurveTo(cx,y1+44,cx+r1*.92,y1);
-      x.quadraticCurveTo(cx+r1,y1-50,cx,y0-40);x.fill();
-    }
-    x.fillStyle=s.trunk;x.fillRect(cx-34,bot-4,68,86);
-    x.fillStyle=s.ground;
-    x.beginPath();x.ellipse(cx,bot+92,440,58,0,0,6.29);x.fill();
-    for(let i=0;i<420;i++){const t=Math.pow(Math.random(),.8),a=Math.random()*6.28,r=34+402*t;
-      x.fillStyle=palette[i%palette.length];x.shadowColor=x.fillStyle;x.shadowBlur=18;
-      x.beginPath();x.arc(cx+Math.cos(a)*r,top+(bot-top)*t+Math.sin(a)*r*.16,6.5,0,6.29);x.fill();}
-    x.shadowBlur=0;
-    x.save();x.translate(cx,top-78);x.fillStyle=s.star;x.shadowColor=s.star;x.shadowBlur=44;
-    x.beginPath();
-    for(let i=0;i<10;i++){const r=i%2?24:58,a=-Math.PI/2+i*Math.PI/5;
-      const px=Math.cos(a)*r,py=Math.sin(a)*r;i?x.lineTo(px,py):x.moveTo(px,py);}
-    x.closePath();x.fill();x.restore();
-    const ns=(names||[]).slice(0,8);
-    ns.forEach((n,i)=>{
-      const spread=ns.length===1?0:(i/(ns.length-1)-.5);
-      const bx=cx+spread*760,by=bot+104+((i%2)*38);
-      x.font="76px serif";x.fillText("🎁",bx,by);
-      x.font="700 34px system-ui";
-      const w=x.measureText(n).width+30;
-      x.fillStyle="rgba(255,250,240,.95)";
-      x.beginPath();x.roundRect(bx-w/2,by+12,w,50,25);x.fill();
-      x.fillStyle="#7c2d12";x.fillText(n,bx,by+48);
-    });
+    x.font="italic 600 48px Georgia,serif";
+    x.fillText("Para mis seres queridos",540,150);
+    x.fillStyle=s.ink;x.font="700 84px Georgia,serif";
+    x.fillText("El árbol de",540,256);
+    x.fillStyle=s.light?"#9a6b14":"#ffd166";x.font="700 112px Georgia,serif";
+    x.fillText(name.slice(0,16),540,380);
+    // Captura del árbol 3D REAL a alta resolución, tal como lo encuadró
+    const W=1080,H=1180;window.__capturing=true;
+    renderer.setPixelRatio(1);renderer.setSize(W,H,false);
+    camera.aspect=W/H;camera.updateProjectionMatrix();
+    scene.background=null;
+    renderer.render(scene,camera);
+    x.drawImage(canvas,0,420,W,H);
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    window.__capturing=false;resizeTree();
+    // De 1600 a 1920 queda limpio: ahí va el pie del estado de WhatsApp
     c.toBlob(b=>res(b),"image/png");
   });
 }
-async function shareCard(name,names){
-  const blob=await shareCardBlob(name,names);
+async function shareTreePhoto(name){
+  const blob=await treePhotoBlob(name);
   const file=new File([blob],"mi-arbol.png",{type:"image/png"});
   const text=`🎄 Ya dejé regalos bajo mi árbol para mis seres queridos. Crea tu propio árbol, es gratis: ${rootLink()}`;
   if(navigator.canShare&&navigator.canShare({files:[file]})){
@@ -833,7 +975,7 @@ async function shareCard(name,names){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="mi-arbol.png";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  alert("Tarjeta descargada 📸 Súbela a tu estado de WhatsApp o a Instagram y pega este enlace: "+rootLink());
+  alert("Foto descargada 📸 Súbela a tu estado de WhatsApp o a Instagram y pega este enlace: "+rootLink());
 }
 
 /* ---------- Foto: reducir en el móvil antes de subir ---------- */
@@ -896,7 +1038,7 @@ function viewHome(){
     $("#create").disabled=true;$("#create").textContent="Creando tu árbol…";
     try{
       const d=await api("/api/tree",{method:"POST",
-        body:JSON.stringify({name,color,style:curStyle})});
+        body:JSON.stringify({name,color,style:savedStyle})});
       location.href="?arbol="+d.treeId+"&llave="+d.owner+"&nuevo=1";
     }catch(e){err.textContent=e.message;err.classList.remove("hidden");
       $("#create").disabled=false;$("#create").textContent="Crear mi árbol 🎁";}
@@ -913,6 +1055,7 @@ async function viewOwner(treeId,owner,isNew){
   setTree(tree.name,tree.color,tree.gifts.map(g=>g.to),tree.style);
   const myLink=ownerLink(treeId,owner);
   app.innerHTML=`
+  <div id="justSaved"></div>
   ${isNew?`<section class="card"><h2>🎉 ¡Tu árbol está creado, ${esc(tree.name)}!</h2>
     <div class="warn"><strong>Guarda este enlace secreto.</strong> Es tu llave para crear, editar y eliminar regalos. Sin él no podrás entrar a tu panel. No lo compartas con nadie.</div>
     <p class="linkbox" style="margin-top:12px">${esc(myLink)}</p>
@@ -965,8 +1108,8 @@ async function viewOwner(treeId,owner,isNew){
     <h2>Comparte tu árbol</h2>
     <p class="hint">Hay tres cosas distintas. No se mezclan:</p>
     <h3>📸 1. Imagen de mi árbol</h3>
-    <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. La imagen lleva tu árbol y las cajitas con nombres; el mensaje con el enlace para crear árbol va en el texto que la acompaña.</p>
-    <button class="btn btn-gold" id="shareCardBtn">Compartir imagen de mi árbol 📸</button>
+    <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. Se abre la cámara sobre tu árbol 3D de verdad: lo giras, eliges el encuadre y tomas la foto con tus cajitas. El mensaje con el enlace va en el texto que la acompaña.</p>
+    <button class="btn btn-gold" id="shareCardBtn">Tomar foto de mi árbol 📸</button>
     <h3>🔗 2. Enlace de mi árbol</h3>
     <p class="hint">Enlace público de tu árbol, sin tu llave: quien entra gira el árbol y busca su nombre en las cajitas, pero las cartas no se abren desde ahí.</p>
     <p class="linkbox" style="margin-top:10px">${esc(publicTreeLink(treeId))}</p>
@@ -980,7 +1123,7 @@ async function viewOwner(treeId,owner,isNew){
   const listEl=$("#giftList");
   function renderList(gifts){
     tree.gifts=gifts;
-    setTree(tree.name,tree.color,gifts.map(g=>g.to),tree.style);
+    setTree(tree.name,tree.color,gifts.map(g=>g.to),savedStyle);
     listEl.innerHTML=gifts.length?gifts.map(g=>`
       <div class="gift-item">
         <div class="who">${OBJECTS[g.object]?.e||"🎁"} Para ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}
@@ -993,12 +1136,12 @@ async function viewOwner(treeId,owner,isNew){
   }
   renderList(tree.gifts);
   if(isNew)$("#copyOwner").onclick=e=>copyText(myLink,e.target);
-  $("#shareCardBtn").onclick=()=>shareCard(tree.name,tree.gifts.map(g=>g.to));
+  $("#shareCardBtn").onclick=()=>enterPhotoMode(tree.name);
   $("#copyPublic").onclick=e=>copyText(publicTreeLink(treeId),e.target);
   const saveLook=async()=>{
     try{await api("/api/tree",{method:"PUT",
-      body:JSON.stringify({treeId,owner,style:curStyle,color:curColor})});
-      tree.style=curStyle;tree.color=curColor;
+      body:JSON.stringify({treeId,owner,style:savedStyle,color:curColor})});
+      tree.style=savedStyle;tree.color=curColor;
     }catch(e){alert(e.message);}
   };
   $("#colors").addEventListener("click",e=>{
@@ -1009,7 +1152,7 @@ async function viewOwner(treeId,owner,isNew){
   });
   $("#styleGallery").addEventListener("click",e=>{
     const card=e.target.closest("[data-style]");
-    if(card)pickStyle(card.dataset.style,saveLook);
+    if(card)pickStyle(card.dataset.style,saveLook,"miarbol-owned-"+treeId);
   });
   function selectObject(o){
     object=o;
@@ -1073,6 +1216,7 @@ async function viewOwner(treeId,owner,isNew){
       b.disabled=true;
       try{
         const d=await api(`/api/gift?treeId=${encodeURIComponent(treeId)}&owner=${encodeURIComponent(owner)}&token=${encodeURIComponent(g.token)}`,{method:"DELETE"});
+        highlightIdx=-1;$("#justSaved").innerHTML="";
         renderList(d.gifts);resetForm();
       }catch(err){alert(err.message);b.disabled=false;}
     }
@@ -1090,14 +1234,25 @@ async function viewOwner(treeId,owner,isNew){
         :await api("/api/gift",{method:"POST",body:JSON.stringify(body)});
       renderList(d.gifts);
       const link=giftLink(d.gift.token);
-      $("#savedBox").innerHTML=`<p class="ok">✅ Regalo para ${esc(d.gift.to)} guardado, con su ${esc(OBJECTS[d.gift.object]?.n||"objeto")} en 3D.</p>
-        <p class="linkbox">${esc(link)}</p>
+      const wasEditing=!!editing;
+      resetForm();
+      // Crear -> verlo en tu árbol -> compartirlo. Nada de quedarse en el formulario.
+      const idx=d.gifts.findIndex(g=>g.token===d.gift.token);
+      $("#justSaved").innerHTML=`<section class="card" id="justSavedCard">
+        <h2>${wasEditing?"💾 Cambios guardados":"🎁 ¡Regalo creado!"}</h2>
+        <p class="hint">Ahí está, bajo tu árbol, con su etiqueta «Para ${esc(d.gift.to)}» y su ${esc(OBJECTS[d.gift.object]?.n||"objeto")} en 3D dentro de la carta. Ahora envíaselo solo a ${esc(d.gift.to)}:</p>
+        <p class="linkbox" style="margin-top:12px">${esc(link)}</p>
         <div class="row"><button class="btn btn-gold" id="copyGift" style="margin-top:10px">Copiar enlace</button>
         <a class="btn btn-green" style="margin-top:10px" target="_blank" rel="noopener"
-          href="https://wa.me/?text=${encodeURIComponent(`🎄 ${d.gift.to}, te he dejado un regalo bajo mi árbol. Ábrelo aquí: ${link}`)}">Enviar por WhatsApp</a></div>`;
+          href="https://wa.me/?text=${encodeURIComponent(`🎄 ${d.gift.to}, te he dejado un regalo bajo mi árbol. Ábrelo aquí: ${link}`)}">Enviar por WhatsApp</a></div>
+        <button class="btn btn-ghost" id="anotherGift">＋ Crear otro regalo</button>
+      </section>`;
       $("#copyGift").onclick=e=>copyText(link,e.target);
-      resetForm();
-      $("#savedBox").scrollIntoView({behavior:"smooth"});
+      $("#anotherGift").onclick=()=>{
+        $("#formCard").scrollIntoView({behavior:"smooth"});$("#to").focus();};
+      focusGift(idx);
+      confetti();
+      $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});
     }catch(err){showFormErr(err.message);}
     btn.disabled=false;btn.textContent=editing?"Guardar cambios 💾":"Guardar regalo 🎁";
   };
@@ -1131,15 +1286,21 @@ async function viewGift(token){
     $("#giftBox").textContent=OBJECTS[g.object]?.e||"🎁";
     const box=$("#letterBox");
     box.innerHTML=`<article class="letter">
-      <canvas id="obj3d" aria-label="Objeto simbólico en 3D girando: ${esc(OBJECTS[g.object]?.n||"")}"></canvas>
-      <p style="text-align:center;margin:0"><strong>${OBJECTS[g.object]?.e||""} ${esc(OBJECTS[g.object]?.n||"")}</strong>
-      ${OBJECTS[g.object]?.m?`<br><em>${esc(OBJECTS[g.object].m)}</em>`:""}</p>
-      <h2>Para ti, ${esc(g.to)} 💛</h2>
-      ${g.photo?`<img src="${g.photo}" alt="Foto vuestra">`:""}
+      <h2>Para ti, ${esc(g.to)}</h2>
+      <div class="ornament" aria-hidden="true">❦ ✦ ❦</div>
       ${g.thanks?`<p>${esc(g.thanks)}</p>`:""}
       ${g.anecdote?`<p>${esc(g.anecdote)}</p>`:""}
       ${g.hope?`<p>${esc(g.hope)}</p>`:""}
-      <p class="from">Con cariño, ${esc(d.from)} 🎄</p>
+      <p class="from">Con cariño, ${esc(d.from)}</p>
+      <div class="symbolBlock">
+        <p class="preamble">Nuestro símbolo</p>
+        <canvas id="obj3d" aria-label="Objeto simbólico en 3D girando: ${esc(OBJECTS[g.object]?.n||"")}"></canvas>
+        <p class="objName">${esc(OBJECTS[g.object]?.n||"")}</p>
+        ${OBJECTS[g.object]?.m?`<p class="objMean">${esc(OBJECTS[g.object].m)}</p>`:""}
+      </div>
+      ${g.photo?`<figure class="letterPhoto"><img src="${g.photo}" alt="Foto vuestra">
+        <figcaption>Para que la guardes 💛</figcaption></figure>`:""}
+      <span class="seal" aria-hidden="true">${esc((d.from||"♥").trim().charAt(0).toUpperCase())}</span>
     </article>`;
     box.classList.remove("hidden");
     mountObject($("#obj3d"),g.object);
