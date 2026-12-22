@@ -39,7 +39,8 @@ async function wire(page) {
 const toLocal = u => u.replace(BASE, LOCAL);
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const page = await ctx.newPage(); await wire(page);
-page.on("dialog", d => d.accept());
+let dialogAction = "accept";
+page.on("dialog", d => dialogAction === "accept" ? d.accept() : d.dismiss());
 page.on("pageerror", e => console.log("PAGEERROR", String(e)));
 page.on("console", m => { if (m.type() === "error") console.log("CONSOLE", m.text()); });
 
@@ -93,7 +94,45 @@ await page.waitForSelector("#addGift", { timeout: 15000 });
 log(page.url().includes("llave="), "árbol creado con enlace secreto de dueño");
 log(await page.locator("#copyOwner").isVisible(), "aviso de guardar la llave visible");
 
+// página exclusiva de crear regalo: nada más en pantalla
+await page.click("#addGift");
+await page.waitForSelector("#formCard", { timeout: 10000 });
+log(!(await page.locator("#treeWrap").isVisible()) &&
+    await page.locator("#shareSection").count() === 0 &&
+    await page.locator("#styleGallery").count() === 0 &&
+    await page.locator("#giftList").count() === 0,
+  "crear regalo abre página exclusiva sin árbol, panel ni compartir");
+log(await page.locator("#cancelGift").isVisible() && await page.locator("#saveGift").isVisible(),
+  "solo dos salidas: Cancelar y Crear regalo");
+log((await page.locator("#photoPick").innerText()).includes("Añadir una foto") &&
+    !(await page.locator("#photo").isVisible()),
+  "adjuntar foto con zona bonita, sin input file cutre visible");
+// validación: guardar vacío marca lo que falta
+await page.click("#saveGift");
+await page.waitForSelector("#formErr:not(.hidden)", { timeout: 5000 });
+log((await page.locator("#formErr").innerText()).includes("Falta") &&
+    await page.locator("#to.invalid").count() === 1 &&
+    await page.locator("#thanks.invalid").count() === 1,
+  "guardar vacío valida nombre y mensaje y marca los campos");
+await page.fill("#to", "Persona Prueba");
+await page.click("#saveGift");
+log((await page.locator("#formErr").innerText()).includes("mensaje") &&
+    (await page.locator("#to").inputValue()) === "Persona Prueba",
+  "validación conserva lo escrito y dice qué falta");
+// cancelar con confirmación: primero no, luego sí
+dialogAction = "dismiss";
+await page.click("#cancelGift");
+await page.waitForTimeout(400);
+log(await page.locator("#formCard").isVisible(), "cancelar pide confirmación y respeta el no");
+dialogAction = "accept";
+await page.click("#cancelGift");
+await page.waitForSelector("#addGift", { timeout: 10000 });
+log(await page.locator("#treeWrap").isVisible() && await page.locator("#formCard").count() === 0,
+  "cancelar confirmado vuelve al panel con su árbol");
+
 // crear regalo con foto
+await page.click("#addGift");
+await page.waitForSelector("#formCard", { timeout: 10000 });
 await page.fill("#to", "Persona Prueba");
 await page.fill("#thanks", "Gracias por este año.");
 await page.fill("#anecdote", "La anécdota de prueba.");
@@ -101,8 +140,16 @@ await page.fill("#hope", "El próximo año, más juntos.");
 log(await page.locator("#objects [data-o]").count() === 20, "galería de 20 objetos simbólicos no navideños");
 await page.click('[data-o="faro"]');
 await page.setInputFiles("#photo", new URL("../og.png", import.meta.url).pathname);
-await page.waitForSelector("#photoPrev:not(.hidden)", { timeout: 10000 });
-log(true, "foto reducida en el móvil y previsualizada");
+await page.waitForSelector("#photoFilled:not(.hidden)", { timeout: 10000 });
+log(await page.locator("#photoPrev").isVisible() &&
+    await page.locator("#changePhoto").isVisible() &&
+    await page.locator("#removePhoto").isVisible(),
+  "foto reducida con miniatura y botones Cambiar/Quitar");
+await page.click("#removePhoto");
+log(await page.locator("#photoPick").isVisible(), "quitar foto vuelve a la zona de añadir");
+await page.setInputFiles("#photo", new URL("../og.png", import.meta.url).pathname);
+await page.waitForSelector("#photoFilled:not(.hidden)", { timeout: 10000 });
+await page.screenshot({ path: "/tmp/arbol-editor.png" });
 await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
 const giftUrl = (await page.locator("#justSaved .linkbox").innerText()).trim();
@@ -113,8 +160,8 @@ const justText = await page.locator("#justSavedCard").innerText();
 log(treeBox && treeBox.y < 500 && justText.includes("¡Regalo creado!") &&
     justText.includes("Enviar por WhatsApp"),
   "tras crear aterriza en el árbol con el bloque de compartir ese regalo");
-log(await page.locator("#savedBox").innerText().then(t => t.trim() === ""),
-  "no se queda en el formulario de regalo nuevo");
+log(await page.locator("#formCard").count() === 0 && await page.locator("#treeWrap").isVisible(),
+  "al guardar sale de la página exclusiva y aterriza en el árbol");
 await page.screenshot({ path: "/tmp/arbol-panel.png" });
 
 // sección compartir: imagen vs enlace del árbol vs enlace de regalo
@@ -133,6 +180,7 @@ log(shareHrefs.length >= 2 && shareHrefs.every(h => !h.includes("llave=") && !h.
 const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const p2 = await ctx2.newPage(); await wire(p2);
 await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
+await p2.waitForSelector("#giftBox", { timeout: 15000 }).catch(() => {});
 log(await p2.locator("#giftBox").isVisible(), "enlace de regalo abre en sesión limpia");
 await p2.click("#giftBox", { force: true });
 await p2.waitForSelector(".letter", { timeout: 10000 });
@@ -167,6 +215,11 @@ log((await p2.locator("body").innerText()).includes("REGALO DE EJEMPLO"), "regal
 // editar
 await page.bringToFront();
 await page.click('[data-act="edit"]');
+await page.waitForSelector("#formCard", { timeout: 10000 });
+log(!(await page.locator("#treeWrap").isVisible()) &&
+    (await page.locator("#thanks").inputValue()) === "Gracias por este año." &&
+    (await page.locator("#saveGift").innerText()).includes("Guardar cambios"),
+  "editar también abre su página exclusiva con los datos cargados");
 await page.fill("#thanks", "Gracias editado.");
 await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });

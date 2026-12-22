@@ -181,6 +181,41 @@ textarea{min-height:84px;resize:vertical}
 footer{text-align:center;color:var(--muted);font-size:.9rem;margin-top:26px;line-height:1.6}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:5}
 .photoPrev{width:100%;border-radius:14px;margin-top:10px}
+
+/* Página exclusiva de crear/editar regalo: nada más en pantalla */
+body.gift-editor h1,body.gift-editor .ribbon,body.gift-editor .sub,
+body.gift-editor #treeWrap,body.gift-editor footer{display:none}
+body.gift-editor main{padding-top:14px}
+.editorCard{margin-top:0}
+.editorCard .req{color:var(--gold2);font-weight:900}
+.editorActions{position:sticky;bottom:12px;z-index:20;display:flex;gap:10px;
+  margin-top:22px;padding:12px;border-radius:20px;border:1px solid #e8b64c66;
+  background:#0b1e36f2;box-shadow:0 18px 44px #000b;backdrop-filter:blur(8px)}
+.editorActions .btn{margin-top:0;width:auto}
+.editorActions #cancelGift{flex:1}
+.editorActions #saveGift{flex:1.6}
+input.invalid,textarea.invalid{border-color:#ef476f!important;
+  box-shadow:0 0 0 3px #ef476f44}
+/* Adjuntar foto: zona elegante, nada de input file cutre */
+.photoDrop{margin-top:10px}
+.photoEmpty{display:flex;flex-direction:column;align-items:center;gap:7px;
+  width:100%;padding:28px 18px;cursor:pointer;font-family:inherit;text-align:center;
+  color:var(--ink);background:linear-gradient(180deg,#ffffff0d,#ffffff05);
+  border:2px dashed #e8b64c88;border-radius:18px;transition:border-color .15s,background .15s}
+.photoEmpty:hover,.photoDrop.dragging .photoEmpty{border-color:var(--gold2);
+  background:#e8b64c14}
+.photoEmpty svg{width:44px;height:44px;color:var(--gold2)}
+.photoEmpty strong{font-size:1.08rem}
+.photoEmpty span{color:var(--muted);font-size:.9rem;line-height:1.45}
+.photoFilled{display:flex;gap:14px;align-items:center;padding:12px;
+  border:1px solid #e8b64c66;border-radius:18px;background:#ffffff08}
+.photoFilled img{width:92px;height:92px;object-fit:cover;border-radius:14px;
+  border:2px solid #e8b64c88;flex:none}
+.photoFilled .meta{flex:1;min-width:0}
+.photoFilled .meta strong{display:block}
+.photoFilled .meta span{color:var(--muted);font-size:.88rem;line-height:1.4;display:block;margin:3px 0 10px}
+.photoFilled .row{gap:8px}
+.photoFilled .mini{flex:1;padding:10px 8px}
 /* Pago simulado */
 .modal{position:fixed;inset:0;z-index:40;background:#020a18cc;display:flex;
   align-items:flex-end;justify-content:center;padding:0}
@@ -1046,7 +1081,7 @@ function viewHome(){
 }
 
 /* ---------- Pantalla: panel del dueño ---------- */
-async function viewOwner(treeId,owner,isNew){
+async function viewOwner(treeId,owner,isNew,saved=null){
   app.innerHTML=`<section class="card"><p>Cargando tu árbol… 🎄</p></section>`;
   let tree;
   try{tree=await api(`/api/tree?id=${encodeURIComponent(treeId)}&owner=${encodeURIComponent(owner)}`);}
@@ -1067,35 +1102,6 @@ async function viewOwner(treeId,owner,isNew){
     <p class="hint">Gira el árbol de arriba con el dedo: cada cajita lleva su etiqueta con nombre.</p>
     <div id="giftList"></div>
     <button class="btn btn-gold" id="addGift">＋ Crear un regalo</button>
-  </section>
-  <section class="card" id="formCard">
-    <h2 id="formTitle">Nuevo regalo</h2>
-    <label for="to">¿Para quién es?</label>
-    <input type="text" id="to" maxlength="60" placeholder="Nombre de esa persona">
-    <label for="thanks">💛 ¿Qué agradeces de haberle tenido este año contigo?</label>
-    <textarea id="thanks" maxlength="1200" placeholder="Gracias por…"></textarea>
-    <label for="anecdote">😄 Una anécdota de este año juntos</label>
-    <textarea id="anecdote" maxlength="1200" placeholder="¿Te acuerdas cuando…?"></textarea>
-    <label for="hope">🌟 ¿Qué esperas compartir el próximo año?</label>
-    <p class="hint">Aliéntala a seguir adelante, y a que sigáis juntos.</p>
-    <textarea id="hope" maxlength="1200" placeholder="El próximo año quiero contigo…"></textarea>
-    <label>Objeto simbólico en 3D</label>
-    <p class="hint">No es de Navidad: es de vuestra vida. Elige el que cuente vuestra historia; girará dentro de su carta.</p>
-    <div class="objects" id="objects" role="group" aria-label="Objetos simbólicos">
-      ${GALLERY_OBJECTS.map(o=>`<button type="button" data-o="${o}" aria-pressed="${o==="corazon"}">
-        <span class="emo">${OBJECTS[o].e}</span><span class="nm">${OBJECTS[o].n}</span>
-        <span class="mean">${OBJECTS[o].m}</span></button>`).join("")}
-    </div>
-    <canvas id="objPreview" aria-label="Vista previa del objeto 3D girando"></canvas>
-    <label for="photo">📸 Foto vuestra (opcional)</label>
-    <p class="hint">Se reduce en tu móvil antes de subirla, para que cargue rápido.</p>
-    <input type="file" id="photo" accept="image/*">
-    <img class="photoPrev hidden" id="photoPrev" alt="Foto del regalo">
-    <button class="btn btn-ghost hidden" id="removePhoto">Quitar foto</button>
-    <button class="btn btn-green" id="saveGift">Guardar regalo 🎁</button>
-    <button class="btn btn-ghost hidden" id="cancelEdit">Cancelar edición</button>
-    <p class="err hidden" id="formErr"></p>
-    <div id="savedBox"></div>
   </section>
   <section class="card" id="styleSection">
     <h2>Estilo de tu árbol</h2>
@@ -1118,8 +1124,6 @@ async function viewOwner(treeId,owner,isNew){
     <h3>🎁 3. Enlace de cada regalo</h3>
     <p class="hint">Eso es otra cosa: cada regalo tiene su enlace secreto y se envía solo a esa persona con el botón «Enviar» de su regalo, arriba. Solo ella puede abrir su carta.</p>
   </section>`;
-  let editing=null,object="corazon",photoData="";
-  mountObject($("#objPreview"),object);
   const listEl=$("#giftList");
   function renderList(gifts){
     tree.gifts=gifts;
@@ -1132,7 +1136,7 @@ async function viewOwner(treeId,owner,isNew){
         <button class="mini" data-act="edit" data-t="${g.token}">Editar</button>
         <button class="mini danger" data-act="del" data-t="${g.token}">Eliminar</button>
       </div>`).join("")
-      :`<p class="hint">Todavía no hay regalos. Crea el primero aquí abajo 👇</p>`;
+      :`<p class="hint">Todavía no hay regalos. Crea el primero con el botón de abajo 👇</p>`;
   }
   renderList(tree.gifts);
   if(isNew)$("#copyOwner").onclick=e=>copyText(myLink,e.target);
@@ -1154,38 +1158,150 @@ async function viewOwner(treeId,owner,isNew){
     const card=e.target.closest("[data-style]");
     if(card)pickStyle(card.dataset.style,saveLook,"miarbol-owned-"+treeId);
   });
-  function selectObject(o){
-    object=o;
-    [...$("#objects").children].forEach(x=>x.setAttribute("aria-pressed",x.dataset.o===o));
-    mountObject($("#objPreview"),o);
+
+  /* Página exclusiva de crear/editar regalo: solo el regalo, nada más.
+     Se sale únicamente por «Cancelar» (con confirmación si hay cambios)
+     o por «Crear regalo»/«Guardar cambios» (validando lo obligatorio). */
+  function openGiftEditor(gift=null){
+    const editing=gift?gift.token:null;
+    let object=gift&&GALLERY_OBJECTS.includes(gift.object)?gift.object:"corazon";
+    let photoData=gift?.photo||"";
+    document.body.classList.add("gift-editor");
+    app.innerHTML=`
+    <section class="card editorCard" id="formCard">
+      <h2 id="formTitle">${gift?"Editar regalo para "+esc(gift.to):"🎁 Nuevo regalo"}</h2>
+      <p class="hint">Escribe su carta con calma. Solo sales de aquí cancelando o ${gift?"guardando los cambios":"creando el regalo"}.</p>
+      <label for="to">¿Para quién es? <span class="req" aria-hidden="true">*</span></label>
+      <input type="text" id="to" maxlength="60" placeholder="Nombre de esa persona" value="${esc(gift?.to||"")}">
+      <label for="thanks">💛 ¿Qué agradeces de haberle tenido este año contigo? <span class="req" aria-hidden="true">*</span></label>
+      <textarea id="thanks" maxlength="1200" placeholder="Gracias por…">${esc(gift?.thanks||"")}</textarea>
+      <label for="anecdote">😄 Una anécdota de este año juntos</label>
+      <textarea id="anecdote" maxlength="1200" placeholder="¿Te acuerdas cuando…?">${esc(gift?.anecdote||"")}</textarea>
+      <label for="hope">🌟 ¿Qué esperas compartir el próximo año?</label>
+      <p class="hint">Aliéntala a seguir adelante, y a que sigáis juntos.</p>
+      <textarea id="hope" maxlength="1200" placeholder="El próximo año quiero contigo…">${esc(gift?.hope||"")}</textarea>
+      <label>Objeto simbólico en 3D</label>
+      <p class="hint">No es de Navidad: es de vuestra vida. Elige el que cuente vuestra historia; girará dentro de su carta.</p>
+      <div class="objects" id="objects" role="group" aria-label="Objetos simbólicos">
+        ${GALLERY_OBJECTS.map(o=>`<button type="button" data-o="${o}" aria-pressed="${o===object}">
+          <span class="emo">${OBJECTS[o].e}</span><span class="nm">${OBJECTS[o].n}</span>
+          <span class="mean">${OBJECTS[o].m}</span></button>`).join("")}
+      </div>
+      <canvas id="objPreview" aria-label="Vista previa del objeto 3D girando"></canvas>
+      <label>📸 Foto vuestra (opcional)</label>
+      <p class="hint">Se reduce en tu móvil antes de subirla, para que cargue rápido.</p>
+      <div class="photoDrop" id="photoDrop">
+        <input type="file" id="photo" accept="image/*" class="hidden" aria-label="Adjuntar una foto al regalo">
+        <button type="button" class="photoEmpty" id="photoPick">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <strong>Añadir una foto</strong>
+          <span>Una foto vuestra para su carta.<br>Toca aquí para elegirla de tu móvil.</span>
+        </button>
+        <div class="photoFilled hidden" id="photoFilled">
+          <img id="photoPrev" alt="Foto del regalo">
+          <div class="meta">
+            <strong>Foto añadida ✓</strong>
+            <span>Ya reducida, lista para su carta.</span>
+            <div class="row">
+              <button type="button" class="mini" id="changePhoto">Cambiar</button>
+              <button type="button" class="mini danger" id="removePhoto">Quitar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="err hidden" id="formErr" role="alert"></p>
+      <div class="editorActions">
+        <button class="btn btn-ghost" id="cancelGift">Cancelar</button>
+        <button class="btn btn-gold" id="saveGift">${gift?"Guardar cambios 💾":"Crear regalo 🎁"}</button>
+      </div>
+    </section>`;
+    window.scrollTo(0,0);
+    mountObject($("#objPreview"),object);
+    const snapshot=()=>JSON.stringify({to:$("#to").value,thanks:$("#thanks").value,
+      anecdote:$("#anecdote").value,hope:$("#hope").value,object,photo:photoData});
+    const initial=snapshot();
+    const showFormErr=m=>{const e=$("#formErr");e.textContent=m;e.classList.remove("hidden");};
+    function selectObject(o){
+      object=o;
+      [...$("#objects").children].forEach(x=>x.setAttribute("aria-pressed",x.dataset.o===o));
+      mountObject($("#objPreview"),o);
+    }
+    $("#objects").addEventListener("click",e=>{
+      const b=e.target.closest("button");if(b)selectObject(b.dataset.o);
+    });
+    // Adjuntar foto: zona bonita, miniatura, cambiar/quitar, arrastrar y soltar
+    function paintPhoto(){
+      const has=!!photoData;
+      $("#photoPick").classList.toggle("hidden",has);
+      $("#photoFilled").classList.toggle("hidden",!has);
+      if(has)$("#photoPrev").src=photoData;
+    }
+    async function takePhotoFile(f){
+      if(!f)return;
+      try{photoData=await shrinkPhoto(f);paintPhoto();$("#formErr").classList.add("hidden");}
+      catch(err){showFormErr(err.message);}
+    }
+    $("#photoPick").onclick=()=>$("#photo").click();
+    $("#changePhoto").onclick=()=>$("#photo").click();
+    $("#photo").addEventListener("change",e=>takePhotoFile(e.target.files[0]));
+    $("#removePhoto").onclick=()=>{photoData="";$("#photo").value="";paintPhoto();};
+    const drop=$("#photoDrop");
+    drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("dragging");});
+    drop.addEventListener("dragleave",()=>drop.classList.remove("dragging"));
+    drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("dragging");
+      takePhotoFile(e.dataTransfer.files[0]);});
+    paintPhoto();
+    // Validación: nombre y mensaje obligatorios, sin perder lo escrito
+    ["to","thanks"].forEach(id=>$("#"+id).addEventListener("input",e=>{
+      e.target.classList.remove("invalid");e.target.removeAttribute("aria-invalid");
+    }));
+    function validate(){
+      const missing=[];
+      [["to","el nombre de la persona"],["thanks","tu mensaje de agradecimiento"]]
+        .forEach(([id,label])=>{
+          const el=$("#"+id),bad=!el.value.trim();
+          el.classList.toggle("invalid",bad);
+          if(bad){el.setAttribute("aria-invalid","true");missing.push({el,label});}
+          else el.removeAttribute("aria-invalid");
+        });
+      if(missing.length){
+        showFormErr("Falta "+missing.map(m=>m.label).join(" y ")+". Lo que has escrito no se pierde.");
+        missing[0].el.scrollIntoView({behavior:"smooth",block:"center"});
+        missing[0].el.focus({preventScroll:true});
+        return false;
+      }
+      $("#formErr").classList.add("hidden");
+      return true;
+    }
+    $("#cancelGift").onclick=async()=>{
+      if(snapshot()!==initial &&
+         !confirm(gift?"¿Cancelar la edición? Los cambios sin guardar se perderán."
+                      :"¿Cancelar este regalo? Lo que has escrito se perderá."))return;
+      document.body.classList.remove("gift-editor");
+      await viewOwner(treeId,owner,isNew);
+    };
+    $("#saveGift").onclick=async()=>{
+      if(!validate())return;
+      const body={treeId,owner,to:$("#to").value.trim(),thanks:$("#thanks").value.trim(),
+        anecdote:$("#anecdote").value.trim(),hope:$("#hope").value.trim(),object,photo:photoData,
+        example:gift?!!gift.example:false};
+      const btn=$("#saveGift");btn.disabled=true;btn.textContent="Guardando…";
+      $("#cancelGift").disabled=true;
+      try{
+        const d=editing
+          ?await api("/api/gift",{method:"PUT",body:JSON.stringify({...body,token:editing})})
+          :await api("/api/gift",{method:"POST",body:JSON.stringify(body)});
+        document.body.classList.remove("gift-editor");
+        // Crear -> verlo en tu árbol -> compartirlo.
+        await viewOwner(treeId,owner,isNew,{gift:d.gift,wasEditing:!!editing});
+      }catch(err){
+        showFormErr(err.message);
+        btn.disabled=false;btn.textContent=gift?"Guardar cambios 💾":"Crear regalo 🎁";
+        $("#cancelGift").disabled=false;
+      }
+    };
   }
-  $("#objects").addEventListener("click",e=>{
-    const b=e.target.closest("button");if(b)selectObject(b.dataset.o);
-  });
-  $("#photo").addEventListener("change",async e=>{
-    const f=e.target.files[0];if(!f)return;
-    try{photoData=await shrinkPhoto(f);
-      $("#photoPrev").src=photoData;$("#photoPrev").classList.remove("hidden");
-      $("#removePhoto").classList.remove("hidden");
-    }catch(err){showFormErr(err.message);}
-  });
-  $("#removePhoto").onclick=()=>{photoData="";$("#photo").value="";
-    $("#photoPrev").classList.add("hidden");$("#removePhoto").classList.add("hidden");};
-  function showFormErr(m){const e=$("#formErr");e.textContent=m;e.classList.remove("hidden");}
-  function resetForm(){
-    editing=null;photoData="";
-    ["to","thanks","anecdote","hope"].forEach(id=>$("#"+id).value="");
-    $("#photo").value="";$("#photoPrev").classList.add("hidden");
-    $("#removePhoto").classList.add("hidden");
-    selectObject("corazon");
-    $("#formTitle").textContent="Nuevo regalo";
-    $("#saveGift").textContent="Guardar regalo 🎁";
-    $("#cancelEdit").classList.add("hidden");
-    $("#formErr").classList.add("hidden");
-  }
-  $("#addGift").onclick=()=>{resetForm();
-    $("#formCard").scrollIntoView({behavior:"smooth"});$("#to").focus();};
-  $("#cancelEdit").onclick=resetForm;
+  $("#addGift").onclick=()=>openGiftEditor();
   listEl.addEventListener("click",async e=>{
     const b=e.target.closest("button");if(!b)return;
     const g=tree.gifts.find(x=>x.token===b.dataset.t);if(!g)return;
@@ -1196,66 +1312,34 @@ async function viewOwner(treeId,owner,isNew){
         catch(err){if(err.name==="AbortError")return;}}
       window.open("https://wa.me/?text="+encodeURIComponent(text+" "+link),"_blank");
     }
-    if(b.dataset.act==="edit"){
-      editing=g.token;photoData=g.photo||"";
-      $("#to").value=g.to;$("#thanks").value=g.thanks;
-      $("#anecdote").value=g.anecdote;$("#hope").value=g.hope;
-      selectObject(GALLERY_OBJECTS.includes(g.object)?g.object:"corazon");object=g.object;
-      if(photoData){$("#photoPrev").src=photoData;
-        $("#photoPrev").classList.remove("hidden");
-        $("#removePhoto").classList.remove("hidden");}
-      else{$("#photoPrev").classList.add("hidden");
-        $("#removePhoto").classList.add("hidden");}
-      $("#formTitle").textContent="Editar regalo para "+g.to;
-      $("#saveGift").textContent="Guardar cambios 💾";
-      $("#cancelEdit").classList.remove("hidden");
-      $("#formCard").scrollIntoView({behavior:"smooth"});
-    }
+    if(b.dataset.act==="edit")openGiftEditor(g);
     if(b.dataset.act==="del"){
       if(!confirm(`¿Eliminar el regalo para ${g.to}? Su enlace dejará de funcionar. Esto no se puede deshacer.`))return;
       b.disabled=true;
       try{
         const d=await api(`/api/gift?treeId=${encodeURIComponent(treeId)}&owner=${encodeURIComponent(owner)}&token=${encodeURIComponent(g.token)}`,{method:"DELETE"});
         highlightIdx=-1;$("#justSaved").innerHTML="";
-        renderList(d.gifts);resetForm();
+        renderList(d.gifts);
       }catch(err){alert(err.message);b.disabled=false;}
     }
   });
-  $("#saveGift").onclick=async()=>{
-    const body={treeId,owner,to:$("#to").value.trim(),thanks:$("#thanks").value.trim(),
-      anecdote:$("#anecdote").value.trim(),hope:$("#hope").value.trim(),object,photo:photoData,
-      example:editing?!!tree.gifts.find(g=>g.token===editing)?.example:false};
-    $("#formErr").classList.add("hidden");
-    if(!body.to){showFormErr("Pon el nombre de la persona.");return;}
-    const btn=$("#saveGift");btn.disabled=true;btn.textContent="Guardando…";
-    try{
-      const d=editing
-        ?await api("/api/gift",{method:"PUT",body:JSON.stringify({...body,token:editing})})
-        :await api("/api/gift",{method:"POST",body:JSON.stringify(body)});
-      renderList(d.gifts);
-      const link=giftLink(d.gift.token);
-      const wasEditing=!!editing;
-      resetForm();
-      // Crear -> verlo en tu árbol -> compartirlo. Nada de quedarse en el formulario.
-      const idx=d.gifts.findIndex(g=>g.token===d.gift.token);
-      $("#justSaved").innerHTML=`<section class="card" id="justSavedCard">
-        <h2>${wasEditing?"💾 Cambios guardados":"🎁 ¡Regalo creado!"}</h2>
-        <p class="hint">Ahí está, bajo tu árbol, con su etiqueta «Para ${esc(d.gift.to)}» y su ${esc(OBJECTS[d.gift.object]?.n||"objeto")} en 3D dentro de la carta. Ahora envíaselo solo a ${esc(d.gift.to)}:</p>
-        <p class="linkbox" style="margin-top:12px">${esc(link)}</p>
-        <div class="row"><button class="btn btn-gold" id="copyGift" style="margin-top:10px">Copiar enlace</button>
-        <a class="btn btn-green" style="margin-top:10px" target="_blank" rel="noopener"
-          href="https://wa.me/?text=${encodeURIComponent(`🎄 ${d.gift.to}, te he dejado un regalo bajo mi árbol. Ábrelo aquí: ${link}`)}">Enviar por WhatsApp</a></div>
-        <button class="btn btn-ghost" id="anotherGift">＋ Crear otro regalo</button>
-      </section>`;
-      $("#copyGift").onclick=e=>copyText(link,e.target);
-      $("#anotherGift").onclick=()=>{
-        $("#formCard").scrollIntoView({behavior:"smooth"});$("#to").focus();};
-      focusGift(idx);
-      confetti();
-      $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});
-    }catch(err){showFormErr(err.message);}
-    btn.disabled=false;btn.textContent=editing?"Guardar cambios 💾":"Guardar regalo 🎁";
-  };
+  if(saved){
+    const link=giftLink(saved.gift.token);
+    $("#justSaved").innerHTML=`<section class="card" id="justSavedCard">
+      <h2>${saved.wasEditing?"💾 Cambios guardados":"🎁 ¡Regalo creado!"}</h2>
+      <p class="hint">Ahí está, bajo tu árbol, con su etiqueta «Para ${esc(saved.gift.to)}» y su ${esc(OBJECTS[saved.gift.object]?.n||"objeto")} en 3D dentro de la carta. Ahora envíaselo solo a ${esc(saved.gift.to)}:</p>
+      <p class="linkbox" style="margin-top:12px">${esc(link)}</p>
+      <div class="row"><button class="btn btn-gold" id="copyGift" style="margin-top:10px">Copiar enlace</button>
+      <a class="btn btn-green" style="margin-top:10px" target="_blank" rel="noopener"
+        href="https://wa.me/?text=${encodeURIComponent(`🎄 ${saved.gift.to}, te he dejado un regalo bajo mi árbol. Ábrelo aquí: ${link}`)}">Enviar por WhatsApp</a></div>
+      <button class="btn btn-ghost" id="anotherGift">＋ Crear otro regalo</button>
+    </section>`;
+    $("#copyGift").onclick=e=>copyText(link,e.target);
+    $("#anotherGift").onclick=()=>openGiftEditor();
+    focusGift(tree.gifts.findIndex(g=>g.token===saved.gift.token));
+    confetti();
+    $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});
+  }
 }
 
 
