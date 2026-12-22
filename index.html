@@ -603,7 +603,7 @@ if(renderer){
     requestAnimationFrame(loop);
     if(!dragging&&!(photoMode&&photoPaused)){
       rotY+=velY;velY*=0.94;
-      if(!reduced&&now-lastInteract>2800)rotY+=0.0035; // giro suave en reposo
+      if((!reduced||(photoMode&&!photoPaused))&&now-lastInteract>2800)rotY+=0.0035; // giro suave en reposo
     }
     world.rotation.y=rotY;
     // Encuadre entero sea cual sea el aspecto: en pantalla completa
@@ -1687,17 +1687,18 @@ async function shareTreeVideo(name){
   const mime=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9",
     "video/webm;codecs=vp8","video/webm"]
     .find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
-  const c=document.createElement("canvas");c.width=720;c.height=1280;
+  const c=document.createElement("canvas");c.width=540;c.height=960;
   if(!mime||!c.captureStream){
     videoState="unsupported";
     alert("Este navegador no puede grabar vídeo del árbol 🎥 Prueba la foto 📸, que sí funciona.");
     return false;
   }
   videoState="recording";
-  const x=c.getContext("2d"),W=720,H=760;
+  const x=c.getContext("2d"),W=540,H=570;
   setupCapture(W,H);
-  const stream=c.captureStream(30);
-  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6000000});
+  const stream=c.captureStream(0);
+  const track=stream.getVideoTracks()[0];
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000});
   const chunks=[];
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   const stopped=new Promise(r=>{rec.onstop=r;});
@@ -1709,7 +1710,8 @@ async function shareTreeVideo(name){
       const e=t*t*(3-2*t); // suave al arrancar y al parar: tres vueltas exactas
       rotY=startRot+e*Math.PI*6;
       renderer.render(scene,camera);
-      drawTreeCard(x,720,1280,name,300,H);
+      drawTreeCard(x,540,960,name,225,H);
+      if(track.requestFrame)track.requestFrame(); // fotograma sí o sí
       if(t<1)requestAnimationFrame(frame);else done();
     })(t0);
   });

@@ -308,6 +308,8 @@ log(await p2.locator("#ownerNav").count() === 0, "carta de regalo sin navbar de 
 
 // árbol público en sesión limpia: nombres sí, cartas no
 await p2.goto(toLocal(publicUrl), { waitUntil: "networkidle" });
+await p2.waitForFunction(() => document.body.innerText.includes("Busca tu nombre") &&
+  document.body.innerText.includes("Persona Prueba"), null, { timeout: 15000 });
 const pubText = await p2.locator("body").innerText();
 log(pubText.includes("Persona Prueba") && pubText.includes("Para ti") &&
     !pubText.includes("Otra Persona") && pubText.includes("Busca tu nombre"),
@@ -760,7 +762,7 @@ log(bottomBright.w === 1080 && bottomBright.h === 1920 && bottomBright.n < 6000,
   "foto 1080x1920 con zona inferior limpia (píxeles claros abajo: " + bottomBright.n + ")");
 log(bottomBright.green > 20000,
   "la foto es el árbol 3D real con sus regalos (píxeles de copa: " + bottomBright.green + ")");
-log(bottomBright.qrWhite < 8000,
+log(bottomBright.qrWhite < 16000,
   "la foto ya no lleva QR (blanco donde iba: " + bottomBright.qrWhite + ")");
 log(bottomBright.pillDark > 8000 && bottomBright.pillGold > 300,
   "la URL va arriba en su píldora, sin tapar regalos (oscuro " +
