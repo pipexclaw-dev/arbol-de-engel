@@ -58,6 +58,7 @@ a{color:var(--gold2)}
       <button class="btn btn-ghost" id="logout">Salir</button>
     </div>
     <p class="hint" id="status"></p>
+    <section class="card" id="suggBox"></section>
     <div id="trees"></div>
   </section>
 </main>
@@ -93,7 +94,8 @@ function render(){
   $("#counters").innerHTML=`
     <div class="counter"><b>${c.trees}</b>árboles</div>
     <div class="counter"><b>${c.gifts}</b>regalos</div>
-    <div class="counter"><b>${c.photos}</b>regalos con foto</div>`;
+    <div class="counter"><b>${c.photos}</b>regalos con foto</div>
+    <div class="counter"><b>${(DATA.suggestions||[]).length}</b>sugerencias 💌</div>`;
   const u=DATA.usage;
   if(u){
     const col=u.alert==="rojo"?"var(--red)":u.alert==="ambar"?"var(--gold)":"#2ec4b6";
@@ -110,6 +112,15 @@ function render(){
         <div style="height:100%;width:${Math.min(100,u.writesPct)}%;background:${col}"></div></div>
       <p class="hint" style="margin-top:8px">${msg}</p>`;
   }
+  const sugg=DATA.suggestions||[];
+  $("#suggBox").innerHTML=`<b>💌 Sugerencias y saludos (${sugg.length})</b>`+
+    (sugg.length?sugg.map(x=>`
+    <div class="gift"><div class="gift-head">
+      <b>${esc(x.name||"Anónimo")}</b>
+      <span><small>${x.created?new Date(x.created).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""}</small>
+      <button class="btn btn-danger" data-del-sugg="${esc(x.id)}">Eliminar</button></span></div>
+      <p class="hint" style="white-space:pre-wrap">${esc(x.message)}</p></div>`).join("")
+    :'<p class="hint">Todavía ninguna. Llegan desde el botón Info del árbol de cada dueño.</p>');
   const trees=DATA.trees.filter(t=>!q||t.name.toLowerCase().includes(q)
     ||t.gifts.some(g=>g.to.toLowerCase().includes(q)));
   $("#status").textContent=trees.length?`Mostrando ${trees.length} de ${c.trees} árboles.`:"Sin resultados.";
@@ -156,13 +167,19 @@ $("#search").addEventListener("input",render);
 $("#reload").onclick=()=>load().catch(e=>{$("#status").textContent=e.message;});
 $("#logout").onclick=()=>{KEY="";sessionStorage.removeItem("arbolAdminKey");location.reload();};
 document.addEventListener("click",async e=>{
-  const dt=e.target.closest("[data-del-tree]"),dg=e.target.closest("[data-del-gift]");
+  const dt=e.target.closest("[data-del-tree]"),dg=e.target.closest("[data-del-gift]"),
+    ds=e.target.closest("[data-del-sugg]");
   try{
     if(dt){
       if(!await confirmSheet(`¿Eliminar el árbol de ${dt.dataset.name}?`,
         "Se borran el árbol y todos sus regalos. Sus enlaces dejarán de funcionar. No se puede deshacer.",
         "Sí, eliminar árbol"))return;
       await api("/api/admin?treeId="+encodeURIComponent(dt.dataset.delTree),{method:"DELETE"});
+      await load();
+    }
+    if(ds){
+      if(!await confirmSheet("¿Eliminar esta sugerencia?","No se puede deshacer.","Sí, eliminar"))return;
+      await api("/api/admin?sugg="+encodeURIComponent(ds.dataset.delSugg),{method:"DELETE"});
       await load();
     }
     if(dg){

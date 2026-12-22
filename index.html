@@ -214,6 +214,15 @@ textarea{min-height:84px;resize:vertical}
 .mini{padding:9px 12px;border-radius:999px;border:1px solid var(--line);
   background:#ffffff12;color:var(--ink);font-weight:700;cursor:pointer}
 .mini.danger{color:#ffb3c6;border-color:#ef476f66}
+.linkRow{display:flex;gap:8px;align-items:stretch;margin-top:12px;width:100%}
+.linkRow input{flex:1;min-width:0;margin-top:0!important;font-size:.9rem}
+.linkRow button{flex:none;margin-top:0!important;width:auto;padding:0 18px}
+.giftLinkRow{flex-basis:100%}
+#shareHome{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;
+  border:1px solid #e8b64c88;background:#ffffff12;color:var(--gold2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center}
+#shareHome svg{width:20px;height:20px}
+.homeCard{position:relative}
 .linkbox{word-break:break-all;background:var(--field);border:1px dashed #e8b64c88;
   border-radius:12px;padding:12px;font-size:.92rem}
 .warn{background:#e8b64c1f;border:1px solid #e8b64c66;border-radius:12px;padding:12px;margin-top:12px;line-height:1.5}
@@ -1518,6 +1527,29 @@ async function copyText(t,btn){
       setTimeout(()=>btn.textContent=o,1800);}}
   catch{prompt("Copia tu enlace:",t);}
 }
+/* Cuadro con el enlace completo y copiar rápido: en PC no hay menú
+   de compartir y obtener el enlace era complicadísimo. */
+function linkRowHTML(link,btnId=""){
+  return `<div class="linkRow"><input type="text" readonly value="${esc(link)}"
+    aria-label="Enlace del regalo" onclick="this.select()">
+    <button type="button" class="btn btn-gold copyLinkBtn" ${btnId?`id="${btnId}"`:""}
+      data-copy-link="${esc(link)}">Copiar enlace</button></div>`;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest(".copyLinkBtn");if(!b)return;
+  copyText(b.dataset.copyLink,b).then(()=>showToast("Enlace copiado ✅"));
+});
+/* Compartir la web (home): menú del sistema en móvil; en PC copia. */
+async function shareSite(){
+  const url="https://miarbol.pages.dev";
+  const text="🎄 Un mensaje puede cambiarlo todo. Crea tu árbol de Navidad y deja regalos-carta para tus seres queridos, gratis:";
+  if(shareMode()==="share"&&navigator.share){
+    try{await navigator.share({title:"Mi Árbol de Navidad 🎄",text,url});return;}
+    catch(err){if(err.name==="AbortError")return;}
+  }
+  await copyText(url+" — "+text);
+  showToast("Enlace copiado ✅ Pégalo donde quieras");
+}
 /* Confirmación propia, con el diseño de la web: nada de ventana
    nativa del navegador. Devuelve true si confirma. */
 function confirmSheet({title,msg,yes,no="Seguir editando",danger=false}){
@@ -1984,8 +2016,10 @@ function viewHome(){
   $("#subtitle").textContent="Toca una cajita del árbol y mira un regalo de ejemplo. Después, crea el tuyo.";
   app.innerHTML=`
   <div id="sampleBox" class="hidden"></div>
-  <section class="card" style="text-align:center">
-    <h2 style="font-family:var(--serif);font-size:1.65rem;line-height:1.2;color:var(--gold2)">Un mensaje puede cambiarlo todo.</h2>
+  <section class="card homeCard" style="text-align:center">
+    <button type="button" id="shareHome" aria-label="Compartir Mi Árbol de Navidad"
+      title="Compartir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5" r="2.6"/><circle cx="17.5" cy="19" r="2.6"/><path d="m8.4 10.7 6.7-4.4M8.4 13.3l6.7 4.4"/></svg></button>
+    <h2 style="font-family:var(--serif);font-size:1.65rem;line-height:1.2;color:var(--gold2);padding:0 44px">Un mensaje puede cambiarlo todo.</h2>
     <p class="hint" style="font-size:1.02rem">Abraza con palabras a los tuyos, a quienes estuvieron ahí y a los que hoy están lejos.</p>
     <label for="name" style="text-align:left">Tu nombre</label>
     <input type="text" id="name" maxlength="40" placeholder="Ej.: María" autocomplete="name">
@@ -2007,6 +2041,7 @@ function viewHome(){
       $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});};
     box.appendChild(back);
   };
+  $("#shareHome").onclick=shareSite;
   $("#name").addEventListener("keydown",e=>{if(e.key==="Enter")$("#create").click();});
   $("#create").onclick=async()=>{
     const name=$("#name").value.trim(),err=$("#err");
@@ -2048,6 +2083,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>',
     style:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4Z"/><path d="M19 15l.8 2 2 .8-2 .8L19 20.6l-.8-2-2-.8 2-.8Z"/><path d="M5 16l.6 1.5L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.5Z"/></svg>',
     home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 10.5 8.5-7.5 8.5 7.5"/><path d="M5.5 9v11h13V9"/><path d="M9.5 20v-6h5v6"/></svg>',
+    info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg>',
     share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5" r="2.6"/><circle cx="17.5" cy="19" r="2.6"/><path d="m8.4 10.7 6.7-4.4M8.4 13.3l6.7 4.4"/></svg>'};
   const sheetHead=t=>`<div class="sheetHead"><h2>${t}</h2>
     <button type="button" class="sheetClose" data-close aria-label="Cerrar">✕</button></div>`;
@@ -2096,17 +2132,37 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     <h3>🎁 3. Enlace de cada regalo</h3>
     <p class="hint">Eso es otra cosa: cada regalo tiene su enlace secreto y se envía solo a esa persona con el botón «Enviar» de su regalo, en la sección de regalos. Solo ella puede abrir su carta.</p>
   </section>
+  <section class="card owner-sheet" id="infoSection" aria-label="Información del proyecto">
+    ${sheetHead("🎄 Mi Árbol de Navidad")}
+    <p class="hint" style="font-size:1rem">Un mensaje puede cambiarlo todo. Crea tu árbol, deja regalos-carta bajo sus ramas y envía a cada ser querido su enlace secreto: solo esa persona puede abrir su caja.</p>
+    <h3>Cómo funciona</h3>
+    <p class="hint">1️⃣ Crea tu árbol con tu nombre y guarda tu llave secreta.<br>
+    2️⃣ Crea un regalo para cada persona: carta, símbolo en 3D y foto si quieres.<br>
+    3️⃣ Envía a cada quien solo su enlace y mira 👀 quién ya lo abrió.</p>
+    <p class="hint">💛 Es <strong>gratis</strong>, sin cuentas ni registros. Tus cartas solo las abre quien tiene su enlace; nadie más las ve.</p>
+    <h3>💌 Escríbenos</h3>
+    <p class="hint">¿Una sugerencia, una idea o un saludo para el equipo creador? Nos encanta leerte. Sin correo obligatorio.</p>
+    <label for="suggName">Tu nombre (opcional)</label>
+    <input type="text" id="suggName" maxlength="60" placeholder="Ej.: María" autocomplete="name">
+    <label for="suggMsg">Tu mensaje</label>
+    <textarea id="suggMsg" maxlength="1000" rows="4" placeholder="Cuéntanos…"></textarea>
+    <input type="text" id="suggHp" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="btn btn-gold" id="suggSend">Enviar 💌</button>
+    <p class="err hidden" id="suggErr"></p>
+    <p class="ok hidden" id="suggOk">¡Gracias! Tu mensaje llegó al equipo creador 🎄💛</p>
+  </section>
   <nav id="ownerNav" aria-label="Tu árbol">
     <button type="button" id="navHome" aria-label="Inicio: vista limpia de mi árbol">${ICON.home}<span>Inicio</span></button>
     <button type="button" id="navGifts" aria-pressed="false">${ICON.gift}<span>Regalos</span></button>
     <button type="button" id="navAdd" aria-label="Crear un regalo nuevo"><span class="plus">${ICON.plus}</span><span class="lbl">Crear</span></button>
     <button type="button" id="navStyle" aria-pressed="false">${ICON.style}<span>Diseño</span></button>
     <button type="button" id="navShare" aria-pressed="false">${ICON.share}<span>Compartir</span></button>
+    <button type="button" id="navInfo" aria-pressed="false">${ICON.info}<span>Info</span></button>
     <button type="button" id="navKey" aria-haspopup="dialog">${ICON.key}<span>Llave</span></button>
   </nav>`;
   /* Hojas del navbar: una abierta cada vez, volver fácil */
-  const sheets={gifts:$("#giftSection"),style:$("#styleSection"),share:$("#shareSection")};
-  const navBtns={gifts:$("#navGifts"),style:$("#navStyle"),share:$("#navShare")};
+  const sheets={gifts:$("#giftSection"),style:$("#styleSection"),share:$("#shareSection"),info:$("#infoSection")};
+  const navBtns={gifts:$("#navGifts"),style:$("#navStyle"),share:$("#navShare"),info:$("#navInfo")};
   function closeOverlays(){
     $("#modalRoot").innerHTML="";
     if(photoMode)exitPhotoMode();
@@ -2188,12 +2244,26 @@ async function viewOwner(treeId,owner,isNew,saved=null){
         <button class="mini" data-act="send" data-t="${g.token}">Enviar</button>
         <button class="mini" data-act="edit" data-t="${g.token}">Editar</button>
         <button class="mini danger" data-act="del" data-t="${g.token}">Eliminar</button>
+        <div class="giftLinkRow">${linkRowHTML(giftLink(g.token))}</div>
       </div>`).join("")
       :`<p class="hint">Todavía no hay regalos. Crea el primero con el botón de abajo 👇</p>`;
   }
   renderList(tree.gifts);
   $("#shareCardBtn").onclick=()=>{closeSheets();enterPhotoMode(tree.name,tree.gifts);};
   $("#copyPublic").onclick=e=>copyText(publicTreeLink(treeId),e.target);
+  $("#suggSend").onclick=async()=>{
+    const msg=$("#suggMsg").value.trim(),err=$("#suggErr"),ok=$("#suggOk");
+    err.classList.add("hidden");ok.classList.add("hidden");
+    if(msg.length<2){err.textContent="Escribe tu mensaje antes de enviar 💌";
+      err.classList.remove("hidden");return;}
+    const btn=$("#suggSend");btn.disabled=true;btn.textContent="Enviando…";
+    try{
+      await api("/api/suggest",{method:"POST",body:JSON.stringify({
+        name:$("#suggName").value.trim(),message:msg,hp:$("#suggHp").value})});
+      $("#suggMsg").value="";ok.classList.remove("hidden");
+    }catch(e){err.textContent=e.message;err.classList.remove("hidden");}
+    btn.disabled=false;btn.textContent="Enviar 💌";
+  };
   const saveLook=async()=>{
     try{await api("/api/tree",{method:"PUT",
       body:JSON.stringify({treeId,owner,style:savedStyle,color:curColor,
@@ -2437,6 +2507,9 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     actions.innerHTML=`<button class="btn btn-ghost" id="ownerLetterBack">← Volver a mi árbol</button>
       <button class="btn btn-gold" id="ownerLetterEdit">✏️ Editar este regalo</button>`;
     box.appendChild(actions);
+    const lr=document.createElement("div");
+    lr.innerHTML=`<p class="hint" style="margin-top:14px">Enlace secreto de este regalo, para enviárselo solo a ${esc(g.to)}:</p>${linkRowHTML(giftLink(g.token))}`;
+    box.appendChild(lr);
     $("#ownerLetterBack").onclick=()=>{
       box.classList.add("hidden");box.innerHTML="";
       $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});
@@ -2476,7 +2549,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     $("#justSaved").innerHTML=`<section class="card" id="justSavedCard">
       <h2>${saved.wasEditing?"💾 Cambios guardados":"🎁 ¡Regalo creado!"}</h2>
       <p class="hint">Ahí está, bajo tu árbol, con su etiqueta «${esc(saved.gift.hideName?"Para ti":saved.gift.to)}»${saved.gift.hideName?" (nombre oculto 🙈)":""} y su ${esc(OBJECTS[saved.gift.object]?.n||"objeto")} en 3D dentro de la carta. Ahora envíaselo solo a ${esc(saved.gift.to)}:</p>
-      <p class="linkbox" style="margin-top:12px">${esc(link)}</p>
+      ${linkRowHTML(link)}
       <div class="row"><button class="btn btn-gold" id="copyGift" style="margin-top:10px">Copiar mensaje</button>
       <a class="btn btn-green" style="margin-top:10px" target="_blank" rel="noopener"
         href="https://wa.me/?text=${encodeURIComponent(giftShareText(saved.gift,link))}">Enviar por WhatsApp</a></div>

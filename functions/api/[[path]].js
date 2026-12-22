@@ -303,11 +303,39 @@ export async function onRequest(context) {
       await saveTree(env, tree);
       return json({ gift: ownerGift(gift), gifts: tree.gifts.map(ownerGift) });
     }
+    if (route === "suggest" && method === "POST") {
+      // Sugerencias/saludos al equipo creador (hoja Info del navbar).
+      // Sin correo obligatorio. Anti-spam ligero: honeypot invisible,
+      // límites de longitud y 1 escritura por envío.
+      const body = await request.json().catch(() => ({}));
+      if (clean(body.hp, 50)) return json({ ok: true }); // bot: silencio
+      const message = clean(body.message, 1000);
+      if (message.length < 2)
+        return json({ error: "Escribe tu mensaje antes de enviar." }, 400);
+      const id = Date.now() + "." + token(6);
+      await env.KV.put("sugg:" + id, JSON.stringify({
+        name: clean(body.name, 60), message, created: Date.now(),
+      }));
+      return json({ ok: true });
+    }
     if (route === "admin") {
       if (!env.ADMIN_KEY) return json({ error: "Administración no configurada." }, 503);
       if (!adminOk(request, env)) return json({ error: "Clave incorrecta." }, 401);
       if (method === "GET") {
         const trees = await allTrees(env);
+        const suggestions = [];
+        {
+          let cursor;
+          do {
+            const page = await env.KV.list({ prefix: "sugg:", cursor });
+            for (const k of page.keys) {
+              const raw = await env.KV.get(k.name);
+              if (raw) { try { suggestions.push({ id: k.name.slice(5), ...JSON.parse(raw) }); } catch {} }
+            }
+            cursor = page.list_complete ? undefined : page.cursor;
+          } while (cursor);
+          suggestions.sort((a, b) => (b.created || 0) - (a.created || 0));
+        }
         const gifts = trees.reduce((n, t) => n + (t.gifts || []).length, 0);
         const photos = trees.reduce((n, t) => n + (t.gifts || []).filter((g) => g.photo).length, 0);
         // Estimación de escrituras de hoy (UTC, cuando reinicia KV):
@@ -322,14 +350,20 @@ export async function onRequest(context) {
           n + (t.gifts || []).filter((g) => (g.created || 0) >= since).length, 0);
         const openedToday = trees.reduce((n, t) =>
           n + (t.gifts || []).filter((g) => (g.openedAt || 0) >= since).length, 0);
-        const writesEst = treesToday + giftsToday + openedToday;
+        const suggToday = suggestions.filter((x) => (x.created || 0) >= since).length;
+        const writesEst = treesToday + giftsToday + openedToday + suggToday;
         return json({ counters: { trees: trees.length, gifts, photos },
-          usage: { treesToday, giftsToday, openedToday, writesEst, writesLimit: 1000,
+          usage: { treesToday, giftsToday, openedToday, suggToday, writesEst, writesLimit: 1000,
             writesPct: Math.round(writesEst / 10),
             alert: writesEst >= 800 ? "rojo" : writesEst >= 500 ? "ambar" : "verde" },
-          trees: trees.map(adminTree) });
+          suggestions, trees: trees.map(adminTree) });
       }
       if (method === "DELETE") {
+        const suggId = url.searchParams.get("sugg") || "";
+        if (suggId) {
+          await env.KV.delete("sugg:" + suggId);
+          return json({ ok: true, deleted: "suggestion" });
+        }
         const treeId = url.searchParams.get("treeId") || "";
         const giftToken = url.searchParams.get("gift") || "";
         const tree = await getTree(env, treeId);

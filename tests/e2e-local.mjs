@@ -293,7 +293,7 @@ await page.waitForSelector("#photoFilled:not(.hidden)", { timeout: 10000 });
 await page.screenshot({ path: "/tmp/arbol-editor.png" });
 await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
-const giftUrl = (await page.locator("#justSaved .linkbox").innerText()).trim();
+const giftUrl = await page.locator("#justSaved .linkRow input").inputValue();
 log(giftUrl.includes("regalo="), "regalo guardado con enlace único");
 await page.waitForTimeout(1400); // scroll + giro hasta la cajita
 const treeBox = await page.locator("#treeWrap").boundingBox();
@@ -1138,6 +1138,20 @@ log((await p2.locator("body").innerText()).includes("no existe o fue eliminado")
     { headers: { "x-admin-key": "clave-local-prueba" } })).json();
   log(del.status === 200 && !after.trees.some(t => t.id === mk.treeId),
     "admin: eliminar árbol borra también sus regalos");
+
+  // Info + sugerencias + compartir home + enlace copiable (22/12 noche)
+  const sg = await fetch(LOCAL + "/api/suggest", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "María", message: "¡Me encanta! 🎄" }) });
+  const adm2 = await (await fetch(LOCAL + "/api/admin",
+    { headers: { "x-admin-key": "clave-local-prueba" } })).json();
+  log(sg.status === 200 && (adm2.suggestions || []).some(x => x.message.includes("Me encanta")),
+    "sugerencias: se guarda y se ve en admin");
+  const ph2 = await (await browser.newContext()).newPage();
+  await ph2.goto(LOCAL + "/", { waitUntil: "networkidle" });
+  log(await ph2.locator("#shareHome").isVisible(),
+    "home: icono pequeño de compartir");
+  await ph2.close();
 }
 
 await browser.close(); server.close();

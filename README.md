@@ -42,7 +42,7 @@ Enlaces que genera la app:
 - **Árbol 3D real (three.js):** se gira con el dedo o el ratón para buscar
   tu nombre en las cajitas 3D con etiqueta. En PC el árbol es protagonista
   a pantalla completa; en móvil, navbar inferior del dueño (Inicio,
-  Regalos, **+** crear, Diseño, Compartir, Llave), una hoja abierta a la vez.
+  Regalos, **+** crear, Diseño, Compartir, Info, Llave), una hoja abierta a la vez.
 - **Crear un regalo:** página exclusiva (solo Cancelar con confirmación
   propia o Crear/Guardar validando obligatorios). Carta guiada con tres
   preguntas (qué agradeces de este año, una anécdota, qué esperas compartir
@@ -232,3 +232,18 @@ Proyecto del pilar **Actitud** de ENGEL (relaciones, gratitud, ser mejor
 persona), con toque de **Tiempo** (disfrutar la existencia con los suyos).
 Sin intención de ingresos de momento; todos los diseños son gratis.
 Si algún día genera ingresos, se reclasifica.
+
+
+## Compartir, Info y sugerencias (2026-12-22 noche)
+
+- Home genérico con icono pequeño de compartir: en móvil abre el menú
+  del sistema; en PC copia el enlace con aviso «Enlace copiado».
+- Navbar con botón **Info**: qué es el proyecto, cómo funciona en 3
+  pasos, gratis y privacidad en una línea, y formulario para enviar
+  sugerencias o saludos al equipo creador (nombre opcional, sin correo
+  obligatorio). Se guardan en KV (`sugg:<id>`, 1 escritura por envío,
+  honeypot anti-spam y límite de 1.000 caracteres) y ENGEL las ve y
+  puede eliminarlas en `/admin`, sección «💌 Sugerencias y saludos».
+- Compartir un regalo siempre muestra el cuadro con el enlace completo
+  y botón «Copiar enlace» (ventana de regalo creado, lista Regalos y
+  carta del dueño), pensado para PC, donde no hay menú de compartir.
