@@ -170,7 +170,11 @@ await page.click('[data-act="edit"]');
 await page.fill("#thanks", "Gracias editado.");
 await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
-await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
+for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
+  await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
+  if (await p2.locator("#giftBox").count()) break;
+  await p2.waitForTimeout(2500);
+}
 await p2.click("#giftBox", { force: true });
 await p2.waitForSelector(".letter");
 log((await p2.locator(".letter").innerText()).includes("Gracias editado"), "edición reflejada en el enlace");
