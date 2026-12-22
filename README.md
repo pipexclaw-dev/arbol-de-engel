@@ -58,23 +58,23 @@ Enlaces que genera la app:
 - **Mensaje al compartir un regalo** (WhatsApp / compartir / copiar):
 
   ```
-  🎄🌟 *Hola <nombre>* 🌟🎄
+  🎄⭐ *Hola <nombre>* ⭐🎄
 
   En estas fechas quería tener un detalle contigo. Te he dejado un regalo
-  en mi árbol para mis seres queridos 🕯️🎁
+  en mi árbol para mis seres queridos ✨🎁
 
   💝 Descúbrelo aquí:
   <enlace del regalo>
   ```
 
 - **Diseño:** color de lucecitas en círculos de colores; slider horizontal
-  de 8 estilos (Clásico dorado gratis; Neón, Cristal de hielo, Dorado de
-  lujo, Bosque nórdico, Pastel, Arcilla suave y Retro píxel premium) con
-  vista previa en vivo sobre tu árbol antes de decidir. Los premium se
-  activan con **pago simulado** (demo, «Cobro real 0,00 €», sin pasarela ni
-  tarjeta); una vez «comprado» queda guardado en tu árbol y se activa
-  directo, sin precio ni caja. Salir de Diseño sin confirmar restaura tu
-  diseño real: la previsualización jamás se guarda.
+  de 8 estilos (Clásico dorado, Neón, Cristal de hielo, Dorado de lujo,
+  Bosque nórdico, Pastel, Arcilla suave y Retro píxel), **todos gratis
+  para todos** (decisión de ENGEL 22/12: sin precios, sin premium y sin
+  pago simulado). Deslizar previsualiza en vivo sobre tu árbol y
+  «✓ Me lo quedo» guarda; salir de Diseño sin confirmar restaura tu
+  diseño real: la previsualización jamás se guarda (y deslizar no gasta
+  cuota). Entrar en Diseño no hace zoom: la vista se queda tal cual.
 - **Fondos:** minimalista, rincón de casa, montaña nevada, desierto de
   Belén o **Subir foto** (propia, cambiable cuando quieras), con flechas
   ‹ › y vista previa ✓/↩. Cuadro opcional con foto del dueño en el fondo.
@@ -119,17 +119,53 @@ clave-valor de Cloudflare, en el mismo sitio que la web (binding `KV` en
 
 Qué guarda exactamente, como JSON:
 
-- `tree:<id>` → el árbol entero: nombre, color, estilo, estilos
-  «comprados», fondo, foto de fondo y cuadro del dueño (reducidas en el
-  móvil, en base64 dentro del JSON) y la lista de sus regalos (máx. 30).
-- `gift:<token>` → puntero al árbol, para abrir cada regalo por su enlace.
+- `tree:<id>` → el árbol entero: nombre, color, estilo, fondo, foto de
+  fondo y cuadro del dueño (reducidas en el móvil, en base64 dentro del
+  JSON) y la lista de sus regalos (máx. 30).
+- El token de cada regalo lleva el árbol dentro (`<treeId>.<secreto>`):
+  crear un regalo cuesta **1 escritura** y abrirlo **1 lectura**. Los
+  tokens antiguos sin punto se resuelven por su puntero `gift:<token>`.
 
 Por qué KV y no Supabase: Supabase gratis **pausa el proyecto tras una
 semana sin actividad** (fatal para una app estacional: en noviembre estaría
-dormida) y el plan Pro cuesta 25 $/mes. KV gratis da 100.000 lecturas y
-1.000 escrituras al día, 1 GB de almacenamiento: de sobra para el uso real
-(~300-500 acciones diarias). Si algún día crece de verdad: Workers Paid
-(5 $/mes) o D1 de Cloudflare antes que Supabase.
+dormida) y el plan Pro cuesta 25 $/mes.
+
+### Cuota gratis y cuánto consume cada cosa
+
+Plan gratis de Cloudflare (verificado 22/12/2026 en su documentación):
+**100.000 lecturas KV/día, 1.000 escrituras/día, 1.000 borrados/día,
+1 GB** y 100.000 peticiones de función/día. Reinicia a las 00:00 UTC
+(01:00 en Bilbao). No es «1.000 solicitudes»: navegar no gasta casi nada.
+
+| Acción | Lecturas KV | Escrituras KV |
+|---|---|---|
+| Entrar al home / landing | 0 | 0 |
+| Navegar por el navbar, girar, previsualizar diseños | 0 | 0 |
+| Crear tu árbol | 0 | 1 |
+| Abrir tu árbol (dueño o público) | 1 | 0 |
+| Crear un regalo | 1 | 1 |
+| Editar un regalo / guardar diseño, color o fondo | 1 | 1 |
+| Borrar un regalo | 1 | 1 (+1 borrado) |
+| Abrir un enlace de regalo | 1 | 0 |
+| Foto / vídeo para compartir | 0 | 0 |
+
+Un usuario típico con 10 regalos: **11 escrituras** en total (1 árbol +
+10 regalos) y unas 30 lecturas contando a los 10 destinatarios. El
+límite que manda es el de escrituras: 1.000/día ≈ **90 usuarios así
+cada día** (o 1.000 árboles, o 1.000 regalos sueltos). Las lecturas dan
+para ~50.000 aperturas de regalo al día. El crecimiento exponencial
+solo duele si decenas de usuarios nuevos crean su árbol el mismo día.
+
+Al llegar al 100% en gratis **no hay cobro**: las escrituras fallan
+hasta el reinicio de las 01:00 (crear/editar esperaría; leer y abrir
+regalos sigue funcionando). Cloudflare avisa por email al 50% y el
+dashboard `/admin` muestra las escrituras estimadas de hoy con alerta
+verde/ámbar (≥500)/rojo (≥800).
+
+Escalar, en orden: **Workers Paid 5 $/mes** (1 millón de escrituras y
+10 millones de lecturas KV al mes: ~90.000 usuarios con 10 regalos)
+o migrar a **D1** de Cloudflare (gratis: 100.000 filas escritas y
+5 millones leídas al día), antes que Supabase.
 
 Aviso aprendido el 2026-12-22: probar contra producción disparó el email
 de Cloudflare «KV daily operation limit 50% reached» (525/1.000 escrituras
@@ -186,5 +222,5 @@ admin es definitivo; no hay papelera.
 
 Proyecto del pilar **Actitud** de ENGEL (relaciones, gratitud, ser mejor
 persona), con toque de **Tiempo** (disfrutar la existencia con los suyos).
-Sin intención de ingresos de momento; los estilos premium son pago
-simulado. Si algún día genera ingresos, se reclasifica.
+Sin intención de ingresos de momento; todos los diseños son gratis.
+Si algún día genera ingresos, se reclasifica.

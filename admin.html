@@ -51,6 +51,7 @@ a{color:var(--gold2)}
 
   <section id="panel" class="hidden">
     <div class="counters" id="counters"></div>
+    <section class="card" id="usageBox"></section>
     <input type="search" id="search" placeholder="🔎 Buscar por nombre del árbol o de la persona…">
     <div class="row" style="justify-content:flex-start">
       <button class="btn btn-ghost" id="reload">↻ Actualizar</button>
@@ -93,6 +94,22 @@ function render(){
     <div class="counter"><b>${c.trees}</b>árboles</div>
     <div class="counter"><b>${c.gifts}</b>regalos</div>
     <div class="counter"><b>${c.photos}</b>regalos con foto</div>`;
+  const u=DATA.usage;
+  if(u){
+    const col=u.alert==="rojo"?"var(--red)":u.alert==="ambar"?"var(--gold)":"#2ec4b6";
+    const msg=u.alert==="rojo"?"🚨 Cerca del límite gratis: valora Workers Paid (5 $/mes) o D1."
+      :u.alert==="ambar"?"⚠️ Más de la mitad del límite gratis de hoy."
+      :"✅ Consumo de hoy tranquilo.";
+    $("#usageBox").innerHTML=`<b>📊 Cuota gratis de hoy (Cloudflare KV)</b>
+      <p class="hint">Escrituras estimadas: <b>${u.writesEst} de ${u.writesLimit}</b> (${u.writesPct}%)
+      · árboles hoy ${u.treesToday} · regalos hoy ${u.giftsToday}.<br>
+      Estimación por creaciones (editar/diseño suma 1 cada vez). Cloudflare
+      avisa por email al 50% y el límite reinicia a las 01:00 (Bilbao).
+      Al llegar al 100% no cobra: las escrituras esperan al reinicio.</p>
+      <div style="height:10px;border-radius:99px;background:#ffffff22;overflow:hidden">
+        <div style="height:100%;width:${Math.min(100,u.writesPct)}%;background:${col}"></div></div>
+      <p class="hint" style="margin-top:8px">${msg}</p>`;
+  }
   const trees=DATA.trees.filter(t=>!q||t.name.toLowerCase().includes(q)
     ||t.gifts.some(g=>g.to.toLowerCase().includes(q)));
   $("#status").textContent=trees.length?`Mostrando ${trees.length} de ${c.trees} árboles.`:"Sin resultados.";

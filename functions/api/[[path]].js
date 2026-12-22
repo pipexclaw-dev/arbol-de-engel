@@ -71,7 +71,12 @@ function giftFromBody(body, prev, tree) {
   const photo = typeof body.photo === "string" ? body.photo : (prev?.photo || "");
   if (photo && (!photo.startsWith("data:image/") || photo.length > MAX_PHOTO)) return null;
   return {
-    token: prev?.token || token(18),
+    // Token nuevo con el árbol dentro (<treeId>.<secreto>): así crear
+    // un regalo cuesta 1 escritura KV en vez de 2 (sin puntero aparte)
+    // y abrirlo 1 lectura en vez de 2. Los tokens antiguos sin punto
+    // siguen resolviéndose por su puntero gift:<token>.
+    token: prev?.token || tree.id + "." + token(18),
+    created: prev?.created || Date.now(),
     to: clean(body.to, 60),
     thanks: clean(body.thanks, 1200),
     anecdote: clean(body.anecdote, 1200),
@@ -213,10 +218,14 @@ export async function onRequest(context) {
           hope: "🌟 El próximo año quiero compartir contigo más ratos sin prisa. Sigue adelante, que yo sigo a tu lado. Sigamos juntos.",
         }});
       }
-      const raw = t ? await env.KV.get("gift:" + t) : null;
-      if (!raw) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
-      const ref = JSON.parse(raw);
-      const tree = await getTree(env, ref.treeId);
+      let tree = null;
+      if (t.includes(".")) {
+        tree = await getTree(env, t.split(".")[0]); // token nuevo: 1 lectura
+      } else {
+        const raw = t ? await env.KV.get("gift:" + t) : null; // legado
+        if (raw) tree = await getTree(env, JSON.parse(raw).treeId);
+      }
+      if (!tree) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
       const gift = tree?.gifts.find((g) => g.token === t);
       if (!tree || !gift) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
       // Solo etiquetas de las cajitas y cuál es la tuya: sin tokens ni
@@ -255,8 +264,7 @@ export async function onRequest(context) {
         if (!gift) return json({ error: "La foto es demasiado grande. Prueba con otra." }, 400);
         if (!gift.to) return json({ error: "Pon el nombre de la persona." }, 400);
         tree.gifts.push(gift);
-        await saveTree(env, tree);
-        await env.KV.put("gift:" + gift.token, JSON.stringify({ treeId: tree.id }));
+        await saveTree(env, tree); // 1 escritura: el token ya lleva el árbol
         return json({ gift: ownerGift(gift), gifts: tree.gifts.map(ownerGift) });
       }
       // PUT: editar
@@ -276,7 +284,21 @@ export async function onRequest(context) {
         const trees = await allTrees(env);
         const gifts = trees.reduce((n, t) => n + (t.gifts || []).length, 0);
         const photos = trees.reduce((n, t) => n + (t.gifts || []).filter((g) => g.photo).length, 0);
+        // Estimación de escrituras de hoy (UTC, cuando reinicia KV):
+        // 1 por árbol creado hoy + 1 por regalo creado hoy. Ediciones y
+        // cambios de diseño suman 1 cada uno y no se cuentan aquí: es
+        // un suelo, no la cifra exacta de Cloudflare (que avisa por
+        // email al 50%). Límite gratis: 1.000 escrituras/día.
+        const day0 = new Date(); day0.setUTCHours(0, 0, 0, 0);
+        const since = day0.getTime();
+        const treesToday = trees.filter((t) => (t.created || 0) >= since).length;
+        const giftsToday = trees.reduce((n, t) =>
+          n + (t.gifts || []).filter((g) => (g.created || 0) >= since).length, 0);
+        const writesEst = treesToday + giftsToday;
         return json({ counters: { trees: trees.length, gifts, photos },
+          usage: { treesToday, giftsToday, writesEst, writesLimit: 1000,
+            writesPct: Math.round(writesEst / 10),
+            alert: writesEst >= 800 ? "rojo" : writesEst >= 500 ? "ambar" : "verde" },
           trees: trees.map(adminTree) });
       }
       if (method === "DELETE") {

@@ -58,13 +58,12 @@ h1{font-family:var(--serif);font-size:2.15rem;font-weight:700;margin:.15em 0 .05
 /* Modo edición (Diseño) y modo foto: el árbol ocupa TODO el fondo,
    ancho y alto enteros, protagonista total. Los controles flotan
    compactos abajo, con iconos, sin taparlo. */
-body.style-sheet-open #treeWrap,body.photo-open #treeWrap{position:fixed;inset:0;
+body.photo-open #treeWrap{position:fixed;inset:0;
   width:100dvw;height:100dvh;margin:0;z-index:1}
-body.style-sheet-open .ribbon,body.style-sheet-open .sub,
 body.photo-open .ribbon,body.photo-open .sub{display:none}
-body.style-sheet-open h1,body.photo-open h1{position:fixed;top:8px;left:0;right:0;
+body.photo-open h1{position:fixed;top:8px;left:0;right:0;
   z-index:3;font-size:1.3rem;margin:0;pointer-events:none}
-body.style-sheet-open .dragHint{display:none}
+/* Diseño NO hace zoom: el árbol se queda tal cual estaba. */
 body.photo-open .dragHint{bottom:auto;top:52px}
 body.style-sheet-open #justSaved,body.photo-open #justSaved{display:none}
 /* Hoja de diseño mínima: una barra compacta abajo, iconos y miniaturas */
@@ -283,6 +282,19 @@ textarea{min-height:84px;resize:vertical}
   border:1.5px solid #e8b64c88;background:#0b1e36e8;box-shadow:0 8px 20px #0009}
 #musicBtn[aria-pressed=true]{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#4a2f00}
 body.gift-editor #musicBtn{display:none}
+#musicHint{position:fixed;top:58px;right:12px;z-index:45;padding:7px 12px;border-radius:999px;
+  background:#0b1e36e6;border:1.5px solid #e8b64c88;color:var(--gold2);font-size:.85rem;font-weight:700;
+  pointer-events:none;animation:musicPulse 1.6s ease-in-out infinite}
+#musicHint.hidden{display:none}
+@keyframes musicPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+#recOverlay{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
+  background:#00000055}
+#recOverlay .recBox{background:#0b1e36f2;border:1.5px solid #e05252;border-radius:20px;
+  padding:20px 26px;text-align:center;color:#fff7e8;max-width:86vw}
+#recOverlay .recDot{display:inline-block;width:14px;height:14px;border-radius:50%;background:#e05252;
+  margin-right:8px;animation:musicPulse 1s ease-in-out infinite}
+#recOverlay .recBar{height:8px;border-radius:99px;background:#ffffff2a;margin-top:12px;overflow:hidden}
+#recOverlay .recFill{height:100%;width:0;background:linear-gradient(90deg,#e05252,var(--gold));border-radius:99px}
 /* Barra de foto mínima: zoom + foto + vídeo + cerrar, y
    chips para ocultar nombres concretos solo en esta captura */
 #photoBar{padding:10px 12px;border-radius:24px}
@@ -439,6 +451,7 @@ body.owner #photoBar,body.owner #previewBar{bottom:104px}
 </main>
 <button type="button" id="musicBtn" aria-pressed="false"
   aria-label="Activar la música de fondo" title="Música de fondo">🎵 Música</button>
+<div id="musicHint" class="hidden" role="status">🎵 Toca para escuchar</div>
 <div id="modalRoot"></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module">
@@ -483,38 +496,39 @@ const COLOR_NAMES={dorado:"Dorado",rojo:"Rojo",azul:"Azul",rosa:"Rosa",multicolo
 const dotBg=c=>`background:radial-gradient(circle at 32% 30%,#ffffffcc,transparent 42%),conic-gradient(${PALETTES[c].join(",")},${PALETTES[c][0]})`;
 
 /* ---------- Estilos del árbol (galería) ----------
-   Básico gratuito: «Clásico dorado», el premium oscuro dorado de los
-   mockups de ENGEL. El resto: premium con pago SIMULADO (demo). */
+   TODOS gratis para todos (decisión de ENGEL 22/12): sin precios,
+   sin premium y sin pago simulado. Deslizar previsualiza y
+   «✓ Me lo quedo» guarda; salir restaura el diseño real. */
 const STYLES={
   clasico:{n:"Clásico dorado",price:0,kind:"standard",
     bg:["#050f1f","#0a1f3a"],ink:"#fff7e8",muted:"#c9d8ea",card:"#0e2a4a",field:"#081c31",
     tree:["#1d6b3c","#155e33","#23824a"],trunk:"#5b3a1e",ground:"#eef4fb",star:"#ffd166",
     boxes:["#c0392b","#1d6b3c","#24476e","#c9973f","#7d3c98"],snow:true},
-  neon:{n:"Neón brillante",price:2.99,kind:"neon",
+  neon:{n:"Neón brillante",price:0,kind:"neon",
     bg:["#04060f","#0a1030"],ink:"#eaf6ff",muted:"#a9c6e8",card:"#101a3d",field:"#0a1230",
     tree:["#19f0c8","#ff4fd8","#37b6ff"],trunk:"#37b6ff",ground:"#101a3d",star:"#ffe74c",
     boxes:["#ff4fd8","#19f0c8","#37b6ff","#ffe74c","#9d6bff"],snow:true},
-  cristal:{n:"Cristal de hielo",price:2.99,kind:"glass",
+  cristal:{n:"Cristal de hielo",price:0,kind:"glass",
     bg:["#160b33","#2c1660"],ink:"#f3efff",muted:"#cbbcf5",card:"#2a1a5e",field:"#1e1247",
     tree:["#b7a6ff","#8fd8ff","#ffb7e6"],trunk:"#8fd8ff",ground:"#d9ccff",star:"#ffffff",
     boxes:["#8fd8ff","#ffb7e6","#b7a6ff","#ffe3a3","#9ff5d2"],snow:true},
-  lujo:{n:"Dorado de lujo",price:3.99,kind:"metal",
+  lujo:{n:"Dorado de lujo",price:0,kind:"metal",
     bg:["#0a0906","#1c180e"],ink:"#fdf3d8",muted:"#d8c69a",card:"#241d10",field:"#171208",
     tree:["#c9973f","#a87c2a","#e3bc63"],trunk:"#6e5220",ground:"#2a2113",star:"#ffe9a8",
     boxes:["#1c1c1c","#c9973f","#3a2c12","#8a6a2a","#26221a"],snow:false},
-  nordico:{n:"Bosque nórdico",price:1.99,kind:"standard",
+  nordico:{n:"Bosque nórdico",price:0,kind:"standard",
     bg:["#dfe8dd","#f2f0e4"],ink:"#22392a",muted:"#5c7263",card:"#ffffff",field:"#eef2ea",
     tree:["#4a7a5b","#3c6a4c","#5d8a6c"],trunk:"#7a5a3a",ground:"#ffffff",star:"#c9973f",
     boxes:["#b08968","#7f5539","#dde5b6","#a98467","#606c38"],snow:true,light:true},
-  pastel:{n:"Pastel de invierno",price:1.99,kind:"clay",
+  pastel:{n:"Pastel de invierno",price:0,kind:"clay",
     bg:["#f6e8f2","#e3f0fb"],ink:"#4a3350",muted:"#8a7396",card:"#ffffff",field:"#fbf3f8",
     tree:["#a8d8c8","#f4c6d8","#bcd8f4"],trunk:"#c9a184",ground:"#ffffff",star:"#f2b64c",
     boxes:["#f4a9c0","#a8d8c8","#f9dc8a","#bcd8f4","#d8bcf4"],snow:true,light:true},
-  arcilla:{n:"Arcilla suave",price:2.99,kind:"clay",
+  arcilla:{n:"Arcilla suave",price:0,kind:"clay",
     bg:["#232a5e","#3a448f"],ink:"#f2f0ff",muted:"#c2c6ee",card:"#323a7d",field:"#272f6b",
     tree:["#5fb8a6","#4aa893","#74c8b6"],trunk:"#a9744f",ground:"#e8e4f5",star:"#ffd98a",
     boxes:["#f2a65a","#e8836b","#f4d58a","#8fb8dd","#c3a6dd"],snow:true},
-  pixel:{n:"Retro píxel",price:1.99,kind:"pixel",
+  pixel:{n:"Retro píxel",price:0,kind:"pixel",
     bg:["#06283d","#0b3d5c"],ink:"#eafff2",muted:"#a8d8c8",card:"#0d4258",field:"#083044",
     tree:["#1faa59","#178a47","#27c46a"],trunk:"#8a5a2b",ground:"#dff5ff",star:"#ffd166",
     boxes:["#e63946","#f4d58a","#2a9d8f","#4361ee","#f72585"],snow:true},
@@ -1220,8 +1234,7 @@ function mountObject(canvasEl,key){
 }
 
 
-/* ---------- Galería de estilos + pago simulado (demo) ---------- */
-const fmtPrice=p=>p.toFixed(2).replace(".",",")+" €";
+/* ---------- Galería de estilos (todos gratis) ---------- */
 let thumbCache={};
 function styleThumbs(){
   if(!renderer||Object.keys(thumbCache).length)return thumbCache;
@@ -1249,48 +1262,11 @@ function styleGalleryHTML(selected){
       <button type="button" class="style-card" data-style="${id}" aria-pressed="${id===selected}">
         ${thumbs[id]?`<img src="${thumbs[id]}" alt="Árbol estilo ${esc(s.n)}">`:""}
         <span class="meta"><span class="nm">${esc(s.n)}</span>
-        <span class="pr" style="display:block">${ownedStyles.has(id)?"<b>✓ Tuyo</b>":s.price===0?"<b>Gratis</b>":`<b>${fmtPrice(s.price)}</b>`}</span></span>
+        <span class="pr" style="display:block"><b>Gratis</b></span></span>
       </button>`).join("")}
     </div>
     <button type="button" class="sliderArrow next" id="styleNext" aria-label="Estilo siguiente">›</button>
   </div>`;
-}
-/* Pantalla breve de pago SIMULADO: sin pasarela, sin tarjeta real.
-   Al «pagar» se activa el diseño. Claro en la UI que es demo. */
-function simulatedPayment(styleId){
-  return new Promise(resolve=>{
-    const s=STYLES[styleId],root=$("#modalRoot");
-    root.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Pago simulado">
-      <div class="sheet">
-        <span class="demo-badge">DEMO · PAGO SIMULADO</span>
-        <h2>Estilo «${esc(s.n)}»</h2>
-        <p class="hint">Esto es una simulación para imaginar cómo sería: <strong>no se cobra nada</strong> y no debes poner ninguna tarjeta real.</p>
-        <div class="fake-card" aria-hidden="true">
-          <div>💳 TARJETA DE PRUEBA</div>
-          <div class="num">4242 4242 4242 4242</div>
-          <div>Caduca 12/28 · CVC 123</div>
-        </div>
-        <div class="price-row"><span>Estilo ${esc(s.n)}</span><strong>${fmtPrice(s.price)}</strong></div>
-        <div class="price-row"><span>Cobro real</span><strong>0,00 €</strong></div>
-        <div id="payBody">
-          <button class="btn btn-gold" id="payBtn">Simular pago de ${fmtPrice(s.price)}</button>
-          <button class="btn btn-ghost" id="payCancel">Ahora no</button>
-        </div>
-      </div></div>`;
-    const close=v=>{root.innerHTML="";resolve(v);};
-    $("#payCancel").onclick=()=>close(false);
-    root.querySelector(".modal").addEventListener("click",e=>{
-      if(e.target.classList.contains("modal"))close(false);});
-    $("#payBtn").onclick=()=>{
-      $("#payBody").innerHTML=`<div class="spinner" aria-label="Procesando pago simulado"></div>
-        <p class="sub">Procesando pago simulado…</p>`;
-      setTimeout(()=>{
-        $("#payBody").innerHTML=`<p class="ok" style="text-align:center;font-size:1.15rem">✅ ¡Estilo activado!</p>`;
-        confetti();
-        setTimeout(()=>close(true),650); // directo a tu árbol, sin ventana extra
-      },1100);
-    };
-  });
 }
 function markGallery(id){
   document.querySelectorAll("#styleGallery .style-card").forEach(c=>{
@@ -1318,20 +1294,19 @@ function hidePreviewBar(){$("#previewBar")?.remove();
     .forEach(c=>c.classList.remove("previewing"));
   const h=$("#previewActions");if(h)h.innerHTML="";}
 /* Vista previa unificada (estilo, fondo y foto del dueño): solo vive
-   mientras eliges en Diseño. «✓» confirma y guarda; «↩» o salir de
+   mientras eliges en Diseño. «✓ Me lo quedo» guarda; «↩» o salir de
    Diseño restaura lo real guardado. Jamás se persiste una previa. */
 let lookHooks={};
 const anyPreview=()=>!!(previewStyle||previewBackground||previewOwnerPhoto);
 function refreshPreviewBar(){
   if(!anyPreview()){hidePreviewBar();return;}
   const parts=[];
-  if(previewStyle)parts.push(`👀 «${esc(STYLES[previewStyle].n)}» · ${fmtPrice(STYLES[previewStyle].price)} <span style="font-weight:400">(simulado, 0,00 €)</span>`);
+  if(previewStyle)parts.push(`👀 «${esc(STYLES[previewStyle].n)}» · Gratis`);
   if(previewBackground)parts.push(`🖼️ Fondo «${esc(BACKGROUNDS[previewBackground].n)}»`);
   if(previewOwnerPhoto)parts.push(curOwnerPhoto?"📷 Tu foto en un cuadro":"📷 Quitar tu foto");
-  const needsPay=previewStyle&&STYLES[previewStyle].price>0&&!ownedStyles.has(previewStyle);
   const inner=`<p class="barTitle">${parts.join(" · ")}</p>
     <div class="row">
-      <button class="btn btn-gold" id="previewKeep">${needsPay?`✓ Simular ${fmtPrice(STYLES[previewStyle].price)}`:"✓ Me lo quedo"}</button>
+      <button class="btn btn-gold" id="previewKeep">✓ Me lo quedo</button>
       <button class="btn btn-ghost" id="previewBack">↩ Volver</button>
     </div>`;
   const host=$("#previewActions");
@@ -1350,14 +1325,8 @@ function refreshPreviewBar(){
 }
 async function keepPreview(){
   const styleId=previewStyle;
-  const needsPay=styleId&&STYLES[styleId].price>0&&!ownedStyles.has(styleId);
-  if(needsPay){
-    const ok=await simulatedPayment(styleId);
-    if(!ok)return; // sigue en vista previa, puede volver
-    ownedStyles.add(styleId);
-    if(lookHooks.ownedKey)try{localStorage.setItem(lookHooks.ownedKey,
-      JSON.stringify([...ownedStyles]));}catch{}
-  }
+  const needsPay=false; // todos los diseños son gratis, sin caja
+  if(styleId)ownedStyles.add(styleId);
   if(styleId){savedStyle=styleId;curStyle=styleId;}
   if(previewBackground){savedBackground=previewBackground;
     savedBackgroundPhoto=curBackgroundPhoto;curBackground=savedBackground;}
@@ -1456,9 +1425,8 @@ function wireStyleSlider(onPick){
   $("#styleNext")?.addEventListener("click",()=>step(1));
 }
 /* Deslizar/tocar un estilo solo lo PREVISUALIZA puesto en el árbol:
-   nada se guarda al pasar por encima. Solo «Me lo quedo» guarda (con
-   pago simulado si es premium y aún no es tuyo); «Volver a mi estilo»
-   restaura el guardado sin tocar nada. */
+   nada se guarda al pasar por encima. Solo «✓ Me lo quedo» guarda;
+   «↩ Volver» restaura el guardado sin tocar nada. Todos gratis. */
 async function pickStyle(styleId,apply,ownedKey,hooks={}){
   lookHooks={...lookHooks,...hooks,apply:apply||lookHooks.apply,ownedKey};
   if(ownedKey){try{JSON.parse(localStorage.getItem(ownedKey)||"[]")
@@ -1470,18 +1438,9 @@ async function pickStyle(styleId,apply,ownedKey,hooks={}){
     markGallery(styleId);refreshPreviewBar();
     return true;
   }
-  if(STYLES[styleId].price===0||ownedStyles.has(styleId)){
-    // Ya comprado (o gratis): se activa directamente al tocarlo,
-    // sin precio, sin ventana de vista previa y sin pasar por caja.
-    // Si había fondo/foto en previa, sigue esperando su ✓.
-    rememberOwned();
-    previewStyle=null;prevStyle=null;
-    savedStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
-    refreshPreviewBar();
-    if(apply)await apply(styleId);
-    if(hooks.onKeep)hooks.onKeep(styleId,false);
-    return true;
-  }
+  // Todos gratis: deslizar/tocar solo previsualiza puesto en el árbol;
+  // «✓ Me lo quedo» lo guarda (1 escritura). Así deslizar por la
+  // galería no gasta cuota guardando cada estilo al pasar.
   if(styleId===previewStyle)return true;
   if(!previewStyle)prevStyle=savedStyle;
   previewStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
@@ -1615,7 +1574,7 @@ function colorsHTML(selected,compact=false){
    misma canción va de fondo en el vídeo grabado. */
 const musicAudio=new Audio("musica.mp3");
 musicAudio.loop=true;musicAudio.preload="none";musicAudio.volume=.85;
-let musicOn=false,musicTouched=false;
+let musicOn=false,musicSessionOff=false;
 let audioCtx=null,musicSrc=null,musicGain=null;
 function ensureAudioGraph(){
   if(!audioCtx){
@@ -1627,6 +1586,9 @@ function ensureAudioGraph(){
     musicSrc.connect(musicGain);musicGain.connect(audioCtx.destination);
   }
   return audioCtx;
+}
+function showMusicHint(show){
+  const h=$("#musicHint");if(h)h.classList.toggle("hidden",!show||musicOn||musicSessionOff);
 }
 function paintMusicBtn(){
   const b=$("#musicBtn");if(!b)return;
@@ -1645,25 +1607,32 @@ async function setMusic(on,remember=true){
     // grabar el vídeo, ya con interacción del usuario.
     if(audioCtx){await audioCtx.resume().catch(()=>{});
       musicGain&&musicGain.gain.setTargetAtTime(1,audioCtx.currentTime,.1);}
-    await musicAudio.play().catch(()=>{musicOn=false;paintMusicBtn();});
+    await musicAudio.play().then(()=>showMusicHint(false))
+      .catch(()=>{musicOn=false;paintMusicBtn();showMusicHint(true);});
   }else{
-    musicAudio.pause();
+    musicAudio.pause();showMusicHint(false);
   }
 }
 $("#musicBtn").addEventListener("click",e=>{
-  e.stopPropagation();musicTouched=true;setMusic(!musicOn);
+  e.stopPropagation();
+  if(musicOn){musicSessionOff=true;setMusic(false);} // silenciar: no vuelve sola en esta visita
+  else{musicSessionOff=false;setMusic(true);}
 });
-/* Si el navegador bloqueó el autoplay, el primer toque en cualquier
-   sitio la arranca (salvo que la silenciaras antes: tu elección manda). */
-document.addEventListener("pointerdown",e=>{
-  if(musicTouched||e.target.closest("#musicBtn"))return;musicTouched=true;
-  let pref=null;try{pref=localStorage.getItem("miarbol-musica");}catch{}
-  if(pref!=="off"&&!musicOn)setMusic(true,false);
-},{capture:true});
+/* Los navegadores bloquean el audio con sonido sin interacción y no
+   hay truco legítimo para saltarlo: el primer toque/clic/tecla en
+   cualquier parte la arranca al instante. Si la silenció en una
+   visita anterior, el aviso «🎵 Toca para escuchar» lo recuerda. */
+const musicFirstTouch=e=>{
+  if(musicOn||musicSessionOff||e.target.closest?.("#musicBtn"))return;
+  setMusic(true); // tocar = quererla: también limpia el silencio guardado
+};
+document.addEventListener("pointerdown",musicFirstTouch,{capture:true});
+document.addEventListener("keydown",musicFirstTouch,{capture:true});
 paintMusicBtn();
-/* Automática al abrir: raíz, árbol o enlace de regalo. */
+/* Automática al abrir: raíz, árbol o enlace de regalo. Si el
+   navegador la bloquea o estaba silenciada, queda el aviso. */
 {let pref=null;try{pref=localStorage.getItem("miarbol-musica");}catch{}
- if(pref!=="off")setMusic(true,false);}
+ if(pref!=="off")setMusic(true,false);else showMusicHint(true);}
 
 /* ---------- Foto real de tu árbol (modo cámara) ----------
    Nada de árbol genérico dibujado: se captura el canvas 3D real, con
@@ -1834,6 +1803,15 @@ async function shareTreeVideo(name){
     return false;
   }
   videoState="recording";
+  // Indicador en pantalla mientras graba: vive en el DOM, NO en el
+  // canvas compuesto, así que no aparece en el vídeo final.
+  const recOv=document.createElement("div");recOv.id="recOverlay";
+  recOv.setAttribute("role","status");
+  recOv.innerHTML=`<div class="recBox"><div style="font-size:1.15rem;font-weight:800">
+    <span class="recDot"></span>Grabando tu vídeo…</div>
+    <p style="margin:8px 0 0;color:#c9d8ea">Espera unos <b id="recSecs">20</b> s, no cierres esta pantalla 🎥</p>
+    <div class="recBar"><div class="recFill" id="recFill"></div></div></div>`;
+  document.body.appendChild(recOv);
   const x=c.getContext("2d"),W=540,H=570;
   setupCapture(W,H);
   const stream=c.captureStream(0);
@@ -1872,13 +1850,16 @@ async function shareTreeVideo(name){
       const t=Math.min((now-t0)/dur,1);
       const e=t*t*(3-2*t); // suave al arrancar y al parar: dos vueltas exactas
       rotY=startRot+e*Math.PI*2*turns;
+      const rf=$("#recFill"),rs=$("#recSecs");
+      if(rf)rf.style.width=(t*100)+"%";
+      if(rs)rs.textContent=Math.max(0,Math.ceil(20*(1-t)));
       renderer.render(scene,camera);
       drawTreeCard(x,540,960,name,225,H);
       if(track.requestFrame)track.requestFrame(); // fotograma sí o sí
       if(t<1)requestAnimationFrame(frame);else done();
     })(t0);
   });
-  rec.stop();await stopped;
+  rec.stop();await stopped;recOv.remove();
   if(musicDest){try{musicGain.disconnect(musicDest);}catch{}}
   if(audioCtx&&musicGain){const t=audioCtx.currentTime;
     musicGain.gain.cancelScheduledValues(t);
