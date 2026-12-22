@@ -72,7 +72,15 @@ export async function onRequest(context) {
     if (route === "tree" && method === "GET") {
       const tree = await getTree(env, url.searchParams.get("id"));
       if (!tree) return json({ error: "Ese árbol no existe." }, 404);
-      if (url.searchParams.get("owner") !== tree.owner)
+      const owner = url.searchParams.get("owner");
+      if (!owner) {
+        // Vista pública del árbol (?arbol=<id> sin llave): solo nombres en
+        // las cajitas. Sin tokens, sin cartas y sin fotos: cada caja se
+        // abre únicamente con su enlace de regalo específico.
+        return json({ treeId: tree.id, name: tree.name, color: tree.color, public: true,
+          gifts: tree.gifts.map((g) => ({ to: g.to, object: g.object, example: !!g.example })) });
+      }
+      if (owner !== tree.owner)
         return json({ error: "Este enlace no es el de dueño de ese árbol." }, 403);
       return json({ treeId: tree.id, name: tree.name, color: tree.color, gifts: tree.gifts.map(publicGift) });
     }
