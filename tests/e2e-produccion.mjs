@@ -56,6 +56,8 @@ log(await page.locator('[data-style="neon"][aria-pressed="true"]').count() === 1
 await page.click('[data-style="clasico"]');
 log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1, "vuelta al básico gratuito sin pago");
 // giro del árbol arrastrando
+await page.evaluate(() => scrollTo(0, 0));
+await page.waitForTimeout(900);
 const rot0 = await page.evaluate(() => window.__treeRot());
 const tb = await page.locator("#tree3d").boundingBox();
 await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
