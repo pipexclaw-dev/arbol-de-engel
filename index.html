@@ -45,7 +45,11 @@ h1{font-family:var(--serif);font-size:2.15rem;font-weight:700;margin:.15em 0 .05
 .ribbon::before,.ribbon::after{content:"";position:absolute;top:4px;border-style:solid}
 .ribbon::before{left:-16px;border-width:11px 16px 11px 0;border-color:transparent #b98c46 transparent transparent}
 .ribbon::after{right:-16px;border-width:11px 0 11px 16px;border-color:transparent transparent transparent #b98c46}
-#treeWrap{position:relative;margin:2px auto 0;width:min(96vw,480px);height:min(56dvh,500px)}
+#treeWrap{position:relative;margin:2px auto 0;width:min(96vw,480px);height:min(56dvh,500px);
+  transition:height .3s ease}
+/* Con la hoja de diseño abierta el árbol se encoge un poco para verse
+   entero de fondo mientras deslizas el slider de estilos. */
+body.style-sheet-open #treeWrap{height:min(33dvh,310px)}
 #tree3d{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
 #tree3d:active{cursor:grabbing}
 .dragHint{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
@@ -80,16 +84,31 @@ textarea{min-height:84px;resize:vertical}
   box-shadow:inset 0 -6px 12px #0005,0 4px 12px #0007;transition:transform .15s}
 .colors button[aria-pressed=true] .dot{border-color:var(--gold2);transform:scale(1.14);
   box-shadow:0 0 0 3px #e8b64c66,0 4px 14px #0007}
-/* Galería de estilos del árbol */
-.styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px;margin-top:12px}
-.style-card{border:2px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;
-  background:var(--field);color:var(--ink);padding:0;text-align:left;font-family:inherit}
+/* Galería de estilos: slider horizontal con snap. Deslizar centra una
+   tarjeta y ese estilo se previsualiza en vivo en el árbol de fondo,
+   sin scroll vertical de página. */
+.styles{position:relative;display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  margin:10px -18px 0;padding:6px 18px 14px}
+.styles::-webkit-scrollbar{display:none}
+.style-card{flex:0 0 128px;scroll-snap-align:center;border:2px solid var(--line);
+  border-radius:16px;overflow:hidden;cursor:pointer;
+  background:var(--field);color:var(--ink);padding:0;text-align:left;font-family:inherit;
+  transition:transform .18s,border-color .18s,box-shadow .18s}
 .style-card img{width:100%;height:104px;object-fit:cover;display:block;background:#0a1f3a}
 .style-card .meta{padding:9px 11px 11px}
 .style-card .nm{font-weight:800;font-size:.92rem;line-height:1.25}
 .style-card .pr{font-size:.82rem;color:var(--muted);margin-top:3px}
 .style-card .pr b{color:var(--gold2)}
-.style-card[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 3px #e8b64c55}
+.style-card[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 3px #e8b64c55;transform:scale(1.04)}
+.sliderHint{text-align:center;color:var(--muted);font-size:.85rem;margin:2px 0 0}
+/* Vista previa dentro de la hoja de diseño: el slider sigue abierto y
+   el árbol se ve de fondo mientras decides. */
+.previewInline{margin-top:12px;border:1px solid #e8b64c77;background:#e8b64c14;
+  border-radius:16px;padding:14px}
+.previewInline .barTitle{font-weight:800;text-align:center;margin:0 0 4px}
+.previewInline .hint{text-align:center}
+.previewInline .btn{margin-top:10px;padding:12px 8px;font-size:.95rem}
 /* Galería de objetos simbólicos */
 .objects{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:8px}
 .objects button{padding:12px 6px 10px;border-radius:16px;border:2px solid var(--line);
@@ -275,7 +294,7 @@ body.owner #photoBar,body.owner #previewBar{bottom:104px}
 <body>
 <canvas id="confetti"></canvas>
 <main>
-  <h1 id="title">El árbol de ENGEL</h1>
+  <h1 id="title">Mi Árbol de Navidad</h1>
   <span class="ribbon">Para mis seres queridos</span>
   <p class="sub" id="subtitle">Regalos-carta bajo el árbol, para la gente que quieres.</p>
   <div id="treeWrap">
@@ -387,6 +406,7 @@ const ownedStyles=new Set(["clasico"]);
 window.__treeRot=()=>rotY;
 window.__photoMode=()=>photoMode;
 window.__previewStyle=()=>previewStyle;
+window.__giftNames=()=>giftNames.slice();
 try{
   renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
 }catch(e){ canvas.replaceWith(Object.assign(document.createElement("p"),
@@ -592,8 +612,11 @@ function buildTree(){
   scene.add(snowPts);
 }
 function setTree(name,color,names,style){
-  $("#title").textContent="El árbol de "+name;
-  document.title="El árbol de "+name+" — regalos para tus seres queridos";
+  // Sin nombre = árbol genérico de muestra (landing/ejemplo): título
+  // universal, sin nombre personal. Con nombre, el árbol de cada quien.
+  $("#title").textContent=name?"El árbol de "+name:"Mi Árbol de Navidad";
+  document.title=(name?"El árbol de "+name:"Mi Árbol de Navidad")+
+    " — regalos para tus seres queridos";
   if(color&&PALETTES[color])curColor=color;
   if(style&&STYLES[style]){savedStyle=style;ownedStyles.add(style);
     if(!previewStyle)curStyle=style;}
@@ -820,7 +843,7 @@ function styleThumbs(){
 }
 function styleGalleryHTML(selected){
   const thumbs=styleThumbs();
-  return `<div class="styles" id="styleGallery" role="group" aria-label="Estilos del árbol">
+  return `<div class="styles" id="styleGallery" role="group" aria-label="Estilos del árbol, desliza para verlos">
     ${Object.entries(STYLES).map(([id,s])=>`
       <button type="button" class="style-card" data-style="${id}" aria-pressed="${id===selected}">
         ${thumbs[id]?`<img src="${thumbs[id]}" alt="Árbol estilo ${esc(s.n)}">`:""}
@@ -828,7 +851,7 @@ function styleGalleryHTML(selected){
         <span class="pr" style="display:block">${s.price===0?"<b>Gratis</b> · el básico":`<b>${fmtPrice(s.price)}</b> · premium`}</span></span>
       </button>`).join("")}
   </div>
-  <p class="hint" style="margin-top:10px">Toca un estilo premium para <strong>verlo puesto en tu árbol</strong> antes de decidir. Si te lo quedas, el pago es simulado: es una demo, no se cobra nada de verdad.</p>`;
+  <p class="sliderHint">‹ Desliza para ver cada estilo puesto en tu árbol ›</p>`;
 }
 /* Pantalla breve de pago SIMULADO: sin pasarela, sin tarjeta real.
    Al «pagar» se activa el diseño. Claro en la UI que es demo. */
@@ -872,58 +895,105 @@ function markGallery(id){
   document.querySelectorAll("#styleGallery .style-card").forEach(c=>
     c.setAttribute("aria-pressed",c.dataset.style===id));
 }
-function hidePreviewBar(){$("#previewBar")?.remove();$(".previewTag")?.remove();}
-function showPreviewBar(styleId,onKeep,onBack){
+function hidePreviewBar(){$("#previewBar")?.remove();$(".previewTag")?.remove();
+  const h=$("#previewActions");if(h)h.innerHTML="";}
+function showPreviewBar(styleId,onKeep,onBack,host,keepLabel){
   hidePreviewBar();
   const s=STYLES[styleId];
   const tag=document.createElement("span");tag.className="previewTag";
   tag.textContent="👀 Vista previa · aún no es tuyo";
   $("#treeWrap").appendChild(tag);
-  const bar=document.createElement("div");bar.id="previewBar";bar.setAttribute("role","dialog");
-  bar.setAttribute("aria-label","Vista previa del estilo "+s.n);
-  bar.innerHTML=`<p class="barTitle">Así se ve «${esc(s.n)}» en tu árbol</p>
-    <p class="hint">Gíralo y míralo bien. Nadie paga sin verlo puesto: el pago es simulado (demo, 0,00 € reales).</p>
-    <button class="btn btn-gold" id="previewKeep">Me lo quedo · simular pago de ${fmtPrice(s.price)}</button>
-    <button class="btn btn-ghost" id="previewBack">Volver a mi estilo</button>`;
-  document.body.appendChild(bar);
+  const inner=`<p class="barTitle">Así se ve «${esc(s.n)}» en tu árbol</p>
+    <p class="hint">Míralo bien de fondo. Nadie paga sin verlo puesto: el pago es simulado (demo, 0,00 € reales).</p>
+    <div class="row">
+      <button class="btn btn-gold" id="previewKeep">${esc(keepLabel)}</button>
+      <button class="btn btn-ghost" id="previewBack">Volver a mi estilo</button>
+    </div>`;
+  if(host){ // dentro de la hoja de diseño: el slider sigue abierto
+    host.innerHTML=`<div class="previewInline" role="dialog"
+      aria-label="Vista previa del estilo ${esc(s.n)}">${inner}</div>`;
+  }else{
+    const bar=document.createElement("div");bar.id="previewBar";bar.setAttribute("role","dialog");
+    bar.setAttribute("aria-label","Vista previa del estilo "+s.n);
+    bar.innerHTML=inner;
+    document.body.appendChild(bar);
+  }
   $("#previewKeep").onclick=onKeep;
   $("#previewBack").onclick=onBack;
 }
-/* Premium: primero se previsualiza puesto en el árbol; solo al pulsar
-   «Me lo quedo» llega el pago simulado y se guarda. Cancelar restaura. */
+/* Slider horizontal de estilos: deslizar centra una tarjeta y ese estilo
+   se previsualiza en vivo; tocar una tarjeta la centra y previsualiza. */
+function centerStyleCard(id,instant=false){
+  const gal=$("#styleGallery");if(!gal)return;
+  const card=gal.querySelector(`[data-style="${id}"]`);if(!card)return;
+  gal._centered=id; // centrar a propósito no dispara otra vista previa
+  gal.scrollTo({left:card.offsetLeft-(gal.clientWidth-card.clientWidth)/2,
+    behavior:instant||reduced?"auto":"smooth"});
+}
+function wireStyleSlider(onPick){
+  const gal=$("#styleGallery");if(!gal)return;
+  gal._centered=gal.querySelector('[aria-pressed="true"]')?.dataset.style||null;
+  let timer=null;
+  gal.addEventListener("scroll",()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      const r=gal.getBoundingClientRect(),cx=r.left+r.width/2;
+      let best=null,bd=Infinity;
+      gal.querySelectorAll(".style-card").forEach(c=>{
+        const cr=c.getBoundingClientRect();
+        const d=Math.abs(cr.left+cr.width/2-cx);
+        if(d<bd){bd=d;best=c;}
+      });
+      if(!best||best.dataset.style===gal._centered)return;
+      gal._centered=best.dataset.style;
+      onPick(gal._centered);
+    },160);
+  },{passive:true});
+  gal.addEventListener("click",e=>{
+    const card=e.target.closest("[data-style]");if(!card)return;
+    centerStyleCard(card.dataset.style);
+    onPick(card.dataset.style);
+  });
+}
+/* Deslizar/tocar un estilo solo lo PREVISUALIZA puesto en el árbol:
+   nada se guarda al pasar por encima. Solo «Me lo quedo» guarda (con
+   pago simulado si es premium y aún no es tuyo); «Volver a mi estilo»
+   restaura el guardado sin tocar nada. */
 async function pickStyle(styleId,apply,ownedKey,hooks={}){
   if(ownedKey){try{JSON.parse(localStorage.getItem(ownedKey)||"[]")
     .forEach(id=>ownedStyles.add(id));}catch{}}
   const rememberOwned=()=>{ownedStyles.add(styleId);
     if(ownedKey)try{localStorage.setItem(ownedKey,JSON.stringify([...ownedStyles]));}catch{}};
-  if(styleId===curStyle&&!previewStyle)return true;
-  if(STYLES[styleId].price===0||ownedStyles.has(styleId)){
-    previewStyle=null;prevStyle=null;hidePreviewBar();
-    curStyle=styleId;savedStyle=styleId;buildTree();markGallery(styleId);
-    if(apply)await apply(styleId);
-    $("#treeWrap").scrollIntoView({behavior:"smooth",block:"center"});
+  if(styleId===savedStyle){ // el tuyo: sin vista previa que decidir
+    if(previewStyle){previewStyle=null;prevStyle=null;hidePreviewBar();
+      curStyle=savedStyle;buildTree();}
+    markGallery(styleId);
     return true;
   }
+  if(styleId===previewStyle)return true;
   if(!previewStyle)prevStyle=savedStyle;
   previewStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
-  $("#treeWrap").scrollIntoView({behavior:"smooth",block:"center"});
+  const needsPay=STYLES[styleId].price>0&&!ownedStyles.has(styleId);
   showPreviewBar(styleId,
-    async()=>{ // Me lo quedo -> ahora sí, pago simulado
-      const ok=await simulatedPayment(styleId);
-      if(!ok)return; // sigue en vista previa, puede volver
-      rememberOwned();
+    async()=>{ // Me lo quedo -> ahora sí, pago simulado si premium
+      if(needsPay){
+        const ok=await simulatedPayment(styleId);
+        if(!ok)return; // sigue en vista previa, puede volver
+        rememberOwned();
+      }
       previewStyle=null;prevStyle=null;hidePreviewBar();
       savedStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
       if(apply)await apply(styleId);
-      $("#treeWrap").scrollIntoView({behavior:"smooth",block:"center"});
+      if(hooks.onKeep)hooks.onKeep();
     },
     ()=>{ // Volver a mi estilo: restaura sin guardar nada
       const back=prevStyle||savedStyle;
       previewStyle=null;prevStyle=null;hidePreviewBar();
       curStyle=back;savedStyle=back;buildTree();markGallery(back);
       if(hooks.onBack)hooks.onBack();
-      else $("#styleSection,#app .card")?.scrollIntoView({behavior:"smooth",block:"center"});
-    });
+    },
+    hooks.host||null,
+    needsPay?`Me lo quedo · simular pago de ${fmtPrice(STYLES[styleId].price)}`:"Me lo quedo");
   return true;
 }
 
@@ -1074,36 +1144,22 @@ function shrinkPhoto(file){
 }
 
 
-/* ---------- Pantalla: crear árbol (raíz) ---------- */
+/* ---------- Pantalla: crear árbol (raíz) ----------
+   Landing lo más básica posible: árbol genérico de muestra girando con
+   etiquetas familiares, tu nombre y el botón de crear. El color de las
+   lucecitas y los diseños viven dentro, en Diseño del navbar del dueño. */
 function viewHome(){
-  setTree("ENGEL","dorado",[],"clasico");
-  let color="dorado";
+  setTree(null,"dorado",["Papá","Mamá","Hermana","Hermano","Tía","Abuela"],"clasico");
   app.innerHTML=`
-  <section class="card">
+  <section class="card" style="text-align:center">
     <h2>Crea tu propio árbol</h2>
     <p class="hint">Deja regalos-carta bajo tu árbol 3D para tus seres queridos y envía a cada persona su enlace secreto por WhatsApp. Gratis, sin cuentas, en un minuto.</p>
-    <label for="name">Tu nombre</label>
+    <label for="name" style="text-align:left">Tu nombre</label>
     <input type="text" id="name" maxlength="40" placeholder="Ej.: María" autocomplete="name">
-    <label>Color de las lucecitas</label>
-    ${colorsHTML(color)}
-    <label>Estilo de tu árbol</label>
-    ${styleGalleryHTML(curStyle)}
     <button class="btn btn-gold" id="create">Crear mi árbol 🎁</button>
     <p class="err hidden" id="err"></p>
-  </section>
-  <section class="card">
-    <h2>Mira un regalo de ejemplo</h2>
-    <p class="hint">Así se ve una caja al abrirla, con su objeto 3D girando. Es un ejemplo, no un regalo real.</p>
-    <a class="btn btn-ghost" href="?regalo=ejemplo">Abrir el regalo de ejemplo</a>
   </section>`;
-  $("#colors").addEventListener("click",e=>{
-    const b=e.target.closest("button");if(!b)return;
-    color=b.dataset.c;curColor=color;buildTree();
-    [...$("#colors").children].forEach(x=>x.setAttribute("aria-pressed",x===b));
-  });
-  $("#styleGallery").addEventListener("click",e=>{
-    const card=e.target.closest("[data-style]");if(card)pickStyle(card.dataset.style);
-  });
+  $("#name").addEventListener("keydown",e=>{if(e.key==="Enter")$("#create").click();});
   $("#create").onclick=async()=>{
     const name=$("#name").value.trim(),err=$("#err");
     err.classList.add("hidden");
@@ -1112,7 +1168,7 @@ function viewHome(){
     $("#create").disabled=true;$("#create").textContent="Creando tu árbol…";
     try{
       const d=await api("/api/tree",{method:"POST",
-        body:JSON.stringify({name,color,style:savedStyle})});
+        body:JSON.stringify({name,color:"dorado",style:"clasico"})});
       location.href="?arbol="+d.treeId+"&llave="+d.owner+"&nuevo=1";
     }catch(e){err.textContent=e.message;err.classList.remove("hidden");
       $("#create").disabled=false;$("#create").textContent="Crear mi árbol 🎁";}
@@ -1147,10 +1203,12 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   </section>
   <section class="card owner-sheet" id="styleSection" aria-label="Diseño del árbol">
     ${sheetHead("Diseño de tu árbol")}
-    <p class="hint">El básico, «Clásico dorado», es gratis. Toca un premium para verlo puesto en tu árbol antes de decidir; el pago es simulado (demo: no se cobra nada).</p>
+    <p class="hint">Desliza el slider y mira cada estilo puesto en tu árbol, de fondo. El básico, «Clásico dorado», es gratis; los premium se pagan solo en simulación (demo: no se cobra nada).</p>
     <label>Color de las lucecitas</label>
     ${colorsHTML(tree.color)}
+    <label>Estilo de tu árbol</label>
     ${styleGalleryHTML(curStyle)}
+    <div id="previewActions"></div>
   </section>
   <section class="card owner-sheet" id="shareSection" aria-label="Compartir mi árbol">
     ${sheetHead("Comparte tu árbol")}
@@ -1181,6 +1239,9 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       sheets[k].classList.toggle("open",k===name);
       navBtns[k].setAttribute("aria-pressed",k===name);
     }
+    document.body.classList.toggle("style-sheet-open",name==="style");
+    if(name==="style") // slider centrado en tu estilo, sin vista previa
+      requestAnimationFrame(()=>centerStyleCard(previewStyle||savedStyle,true));
   }
   function closeSheets(){openSheet(null);}
   for(const k of Object.keys(navBtns))
@@ -1240,11 +1301,13 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     [...$("#colors").children].forEach(x=>x.setAttribute("aria-pressed",x===b));
     saveLook();
   });
-  $("#styleGallery").addEventListener("click",e=>{
-    const card=e.target.closest("[data-style]");
-    if(card){closeSheets();
-      pickStyle(card.dataset.style,saveLook,"miarbol-owned-"+treeId,
-        {onBack:()=>openSheet("style")});}
+  // Slider horizontal: deslizar/tocar previsualiza con la hoja abierta y
+  // el árbol de fondo; «Me lo quedo» guarda, «Volver» restaura y recentra.
+  wireStyleSlider(styleId=>{
+    pickStyle(styleId,saveLook,"miarbol-owned-"+treeId,{
+      host:$("#previewActions"),
+      onBack:()=>centerStyleCard(savedStyle),
+    });
   });
 
   /* Página exclusiva de crear/editar regalo: solo el regalo, nada más.
@@ -1440,8 +1503,11 @@ async function viewGift(token){
   catch(e){app.innerHTML=`<section class="card"><h2>Ups</h2><p class="err">${esc(e.message)}</p>
     <a class="btn btn-gold" href="${rootLink()}">Crea tu propio árbol con tus propios regalos</a></section>`;return;}
   const g=d.gift;
-  setTree(d.from,d.color,[g.to],d.style);
-  $("#subtitle").textContent=`${g.to}, ${d.from} te ha dejado un regalo bajo su árbol. Gira el árbol y busca tu cajita.`;
+  // El ejemplo es genérico: título universal, sin nombre personal.
+  setTree(g.example?null:d.from,d.color,[g.to],d.style);
+  $("#subtitle").textContent=g.example
+    ?"Así se ve un regalo de ejemplo bajo el árbol. Toca la caja para abrirla."
+    :`${g.to}, ${d.from} te ha dejado un regalo bajo su árbol. Gira el árbol y busca tu cajita.`;
   app.innerHTML=`
   <section style="text-align:center">
     ${g.example?'<span class="tag">REGALO DE EJEMPLO</span>':""}

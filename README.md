@@ -3,7 +3,7 @@
 > Web publicada: https://miarbol.pages.dev
 > Si ves este bloque, lo hice yo. — Muse ✦
 
-# 🎄 El árbol de ENGEL
+# 🎄 Mi Árbol de Navidad
 
 Árbol de Navidad virtual con lucecitas donde cada persona crea su árbol,
 deja regalos-carta bajo él para sus seres queridos y envía a cada uno su
@@ -13,12 +13,14 @@ enlace secreto por WhatsApp. Gratis, sin cuentas, ligero y pensado para móvil.
 
 ## Cómo funciona
 
-- **Crear tu árbol:** tu nombre, color de luces (círculos de colores) y
-  estilo. El básico «Clásico dorado» (premium oscuro dorado) es gratis; la
-  galería de estilos premium (neón, cristal, dorado de lujo, nórdico,
-  pastel, arcilla, píxel) se activa con **pago simulado**: demo sin
-  pasarela ni cobro real, claramente indicada en la interfaz. Recibes un
-  enlace secreto de dueño (tu llave) para crear, editar y eliminar regalos.
+- **Crear tu árbol:** landing mínima (árbol genérico de muestra con
+  etiquetas familiares, tu nombre y botón). Recibes un enlace secreto de
+  dueño (tu llave) para crear, editar y eliminar regalos. Dentro, en
+  Diseño del navbar: color de luces (círculos de colores) y slider
+  horizontal de estilos que se previsualizan en vivo en tu árbol. El
+  básico «Clásico dorado» es gratis; los premium (neón, cristal, dorado
+  de lujo, nórdico, pastel, arcilla, píxel) se activan con **pago
+  simulado**: demo sin pasarela ni cobro real.
 - **Árbol 3D real (three.js):** se gira con el dedo o el ratón para buscar
   tu nombre en las cajitas 3D con etiqueta «Para …» bajo el árbol.
 - **Crear un regalo:** nombre de la persona, carta guiada con tres preguntas

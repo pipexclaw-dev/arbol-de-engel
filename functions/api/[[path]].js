@@ -1,4 +1,4 @@
-// API de «El árbol de ENGEL» — árboles y regalos en KV, sin cuentas.
+// API de «Mi Árbol de Navidad» — árboles y regalos en KV, sin cuentas.
 // El dueño se identifica con su enlace secreto (ownerToken). Cada regalo
 // tiene un token imposible de adivinar: solo quien tiene el enlace lo abre.
 const MAX_GIFTS = 30;
@@ -102,8 +102,8 @@ export async function onRequest(context) {
     if (route === "gift" && method === "GET") {
       const t = url.searchParams.get("token") || "";
       if (t === "ejemplo") {
-        return json({ from: "ENGEL", color: "dorado", style: "clasico", gift: {
-          token: "ejemplo", to: "Persona de ejemplo", example: true, object: "faro", photo: "",
+        return json({ from: "quien te quiere", color: "dorado", style: "clasico", gift: {
+          token: "ejemplo", to: "Mamá", example: true, object: "faro", photo: "",
           thanks: "💛 Gracias por haber estado este año conmigo, un año más en la vida. Tu compañía hizo los días difíciles más ligeros y los buenos, todavía mejores.",
           anecdote: "😄 ¿Te acuerdas de aquella tarde que nos reímos hasta que nos dolió la barriga? Todavía me río solo de pensarlo. (Esto es un ejemplo: tu carta llevará tu anécdota de verdad.)",
           hope: "🌟 El próximo año quiero compartir contigo más ratos sin prisa. Sigue adelante, que yo sigo a tu lado. Sigamos juntos.",

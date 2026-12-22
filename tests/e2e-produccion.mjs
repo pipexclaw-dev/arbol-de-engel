@@ -45,35 +45,23 @@ page.on("pageerror", e => console.log("PAGEERROR", String(e)));
 page.on("console", m => { if (m.type() === "error") console.log("CONSOLE", m.text()); });
 
 await page.goto(LOCAL + "/", { waitUntil: "networkidle" });
-log(await page.locator("#create").isVisible(), "raíz: crear árbol visible");
-log(await page.locator("#colors .dot").count() === 5, "color de luces como 5 círculos de colores");
-log(await page.locator("#styleGallery .style-card").count() === 8, "galería con 8 estilos del árbol");
-log((await page.locator("#styleGallery").innerText()).includes("Clásico dorado"), "estilo básico Clásico dorado presente");
-// premium en la raíz: primero VISTA PREVIA puesta, sin pago todavía
-await page.click('[data-style="neon"]');
-await page.waitForSelector("#previewBar", { timeout: 10000 });
-log(await page.locator("#payBtn").count() === 0, "vista previa antes de pagar: aún no hay pago");
-log((await page.locator("#previewBar").innerText()).includes("Vista previa") ||
-    (await page.locator(".previewTag").innerText()).includes("Vista previa"),
-  "aviso de vista previa visible sobre el árbol");
-await page.screenshot({ path: "/tmp/arbol-preview.png" });
-await page.click("#previewBack");
-await page.waitForFunction(() => !document.querySelector("#previewBar"));
-log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1,
-  "volver a mi estilo restaura el básico sin guardar");
-// ahora sí: previsualizar y quedarse -> pago simulado
-await page.click('[data-style="neon"]');
-await page.waitForSelector("#previewKeep", { timeout: 10000 });
-await page.click("#previewKeep");
-await page.waitForSelector("#payBtn", { timeout: 10000 });
-const payText = await page.locator(".modal").innerText();
-log(payText.includes("PAGO SIMULADO") && payText.includes("no se cobra nada"), "pago claramente simulado (demo)");
-await page.click("#payBtn");
-await page.waitForSelector("#payDone", { timeout: 10000 });
-await page.click("#payDone");
-log(await page.locator('[data-style="neon"][aria-pressed="true"]').count() === 1, "estilo premium activado tras pago simulado");
-await page.click('[data-style="clasico"]');
-log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1, "vuelta al básico gratuito sin pago");
+// landing mínima: árbol genérico + nombre + botón, y nada más
+log(await page.locator("#create").isVisible() && await page.locator("#name").isVisible(),
+  "landing mínima: nombre y botón Crear mi árbol");
+log((await page.locator("#title").innerText()) === "Mi Árbol de Navidad",
+  "título genérico Mi Árbol de Navidad, sin nombre personal");
+const homeText = await page.locator("body").innerText();
+log(!homeText.includes("ENGEL") && !homeText.includes("Engel"),
+  "landing sin Engel en ningún sitio visible");
+log(await page.locator("#colors").count() === 0 &&
+    await page.locator("#styleGallery").count() === 0 &&
+    !homeText.includes("regalo de ejemplo") &&
+    await page.locator('a[href*="regalo=ejemplo"]').count() === 0,
+  "landing sin color de lucecitas, sin diseños y sin regalo de ejemplo");
+const sampleNames = await page.evaluate(() => window.__giftNames());
+log(["Papá", "Mamá", "Hermana", "Tía"].every(n => sampleNames.includes(n)),
+  "etiquetas familiares de muestra: " + sampleNames.join(", "));
+await page.screenshot({ path: "/tmp/arbol-landing.png" });
 // giro del árbol arrastrando
 await page.evaluate(() => scrollTo(0, 0));
 await page.waitForTimeout(900);
@@ -88,7 +76,6 @@ log(Math.abs(rot1 - rot0) > 0.8, "el árbol 3D gira al arrastrar (" + rot0.toFix
 await page.waitForTimeout(600);
 await page.screenshot({ path: "/tmp/arbol-home.png" });
 await page.fill("#name", "Prueba");
-await page.click('[data-c="multicolor"]');
 await page.click("#create");
 await page.waitForSelector("#ownerNav", { timeout: 15000 });
 log(page.url().includes("llave="), "árbol creado con enlace secreto de dueño");
@@ -100,6 +87,8 @@ log(await page.locator("#navKey").isVisible() && await page.locator("#navGifts")
     await page.locator("#navShare").isVisible(),
   "navbar inferior con llave, regalos, + central, diseño y compartir");
 await page.click("#keyClose");
+log((await page.locator("#title").innerText()) === "El árbol de Prueba",
+  "el árbol de cada usuario conserva su nombre");
 log(await page.locator(".modal").count() === 0 &&
     !(await page.locator("#giftSection").isVisible()) &&
     !(await page.locator("#styleSection").isVisible()) &&
@@ -244,7 +233,11 @@ await p2.screenshot({ path: "/tmp/arbol-publico.png" });
 await p2.goto(LOCAL + "/?regalo=ejemplo", { waitUntil: "networkidle" });
 await p2.click("#giftBox", { force: true });
 await p2.waitForSelector(".letter");
-log((await p2.locator("body").innerText()).includes("REGALO DE EJEMPLO"), "regalo de ejemplo marcado");
+const exText = await p2.locator("body").innerText();
+log(exText.includes("REGALO DE EJEMPLO"), "regalo de ejemplo marcado");
+log((await p2.locator("#title").innerText()) === "Mi Árbol de Navidad" &&
+    !exText.includes("ENGEL") && exText.includes("Mamá"),
+  "ejemplo genérico: título universal, sin Engel, para Mamá");
 
 // editar desde la hoja de regalos
 await page.bringToFront();
@@ -268,40 +261,83 @@ await p2.click("#giftBox", { force: true });
 await p2.waitForSelector(".letter");
 log((await p2.locator(".letter").innerText()).includes("Gracias editado"), "edición reflejada en el enlace");
 
-// estilo premium desde el navbar: previsualizar, cancelar sin guardar...
+// diseño desde el navbar: slider horizontal, deslizar previsualiza de fondo
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
 log(await page.locator("#styleGallery .style-card").count() === 8,
   "icono de diseño abre la galería de estilos");
-await page.click('[data-style="lujo"]');
-await page.waitForSelector("#previewBar", { timeout: 10000 });
+log(await page.locator("#colors .dot").count() === 5,
+  "color de luces como 5 círculos, dentro de Diseño");
+const sliderInfo = await page.locator("#styleGallery").evaluate(g => {
+  const cards = [...g.querySelectorAll(".style-card")];
+  return { scrollW: g.scrollWidth, clientW: g.clientWidth,
+    overflowX: getComputedStyle(g).overflowX,
+    sameRow: cards.every(c => Math.abs(c.offsetTop - cards[0].offsetTop) < 4) };
+});
+log(sliderInfo.scrollW > sliderInfo.clientW && sliderInfo.overflowX === "auto" && sliderInfo.sameRow,
+  "estilos en slider horizontal de una fila (" + sliderInfo.scrollW + ">" + sliderInfo.clientW + ")");
+const treeH = (await page.locator("#treeWrap").boundingBox()).height;
+log(await page.locator("#treeWrap").isVisible() && treeH < 340,
+  "árbol visible de fondo, encogido, con la hoja de diseño abierta (" + Math.round(treeH) + "px)");
+const scrollY0 = await page.evaluate(() => scrollY);
+// deslizar el slider hasta centrar Neón: se previsualiza sin guardar
+await page.locator("#styleGallery").evaluate(g => {
+  const card = g.querySelector('[data-style="neon"]');
+  g.scrollTo({ left: card.offsetLeft - (g.clientWidth - card.clientWidth) / 2, behavior: "instant" });
+  g.dispatchEvent(new Event("scroll"));
+});
+await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
+log(await page.evaluate(() => window.__previewStyle()) === "neon" &&
+    await page.locator("#payBtn").count() === 0 &&
+    await page.locator("#styleSection.open").count() === 1,
+  "deslizar previsualiza el estilo con el slider abierto, sin pago ni guardar");
+log((await page.evaluate(() => scrollY)) === scrollY0,
+  "sin scroll vertical de página al deslizar el slider");
+await page.screenshot({ path: "/tmp/arbol-slider.png" });
 await page.click("#previewBack");
-await page.waitForFunction(() => !document.querySelector("#previewBar"));
-log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1,
-  "cancelar la vista previa en el panel no guarda el premium");
-log(await page.locator("#styleSection.open").count() === 1,
-  "volver de la vista previa reabre la hoja de diseño");
-// ...y previsualizar, quedarse, pago simulado y guardado
+await page.waitForFunction(() => !document.querySelector("#previewKeep"));
+log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1 &&
+    await page.evaluate(() => window.__previewStyle()) === null,
+  "volver a mi estilo restaura el básico sin guardar");
+// tocar un premium: vista previa en la hoja, quedarse -> pago simulado y guardado
+await page.locator('[data-style="lujo"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
 await page.click('[data-style="lujo"]');
-await page.waitForSelector("#previewKeep", { timeout: 10000 });
+await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
+log((await page.locator("#previewActions").innerText()).includes("Vista previa") ||
+    (await page.locator(".previewTag").innerText()).includes("Vista previa"),
+  "aviso de vista previa visible antes de pagar");
 await page.click("#previewKeep");
 await page.waitForSelector("#payBtn", { timeout: 10000 });
+const payText = await page.locator(".modal").innerText();
+log(payText.includes("PAGO SIMULADO") && payText.includes("no se cobra nada"), "pago claramente simulado (demo)");
 await page.click("#payBtn");
 await page.waitForSelector("#payDone", { timeout: 10000 });
 await page.click("#payDone");
 await page.waitForTimeout(1200);
+log(await page.locator('[data-style="lujo"][aria-pressed="true"]').count() === 1,
+  "estilo premium activado tras pago simulado");
 await page.reload({ waitUntil: "networkidle" });
 await page.waitForSelector("#ownerNav", { timeout: 15000 });
 log(await page.locator(".modal").count() === 0,
   "al volver a tu árbol la emergente de la llave ya no estorba");
+log((await page.locator("#title").innerText()) === "El árbol de Prueba",
+  "tras recargar, tu árbol sigue con tu nombre");
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
 log(await page.locator('[data-style="lujo"][aria-pressed="true"]').count() === 1, "estilo premium guardado en el árbol");
 await page.screenshot({ path: "/tmp/arbol-lujo.png" });
+// volver al básico: también se previsualiza y se guarda con Me lo quedo, sin pago
+await page.locator('[data-style="clasico"]').evaluate(c => c.scrollIntoView({ inline: "center", block: "nearest" }));
 await page.click('[data-style="clasico"]');
-await page.waitForTimeout(800);
+await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
+await page.click("#previewKeep");
+await page.waitForFunction(() => !document.querySelector("#previewKeep"));
+log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1 &&
+    await page.locator("#payBtn").count() === 0,
+  "vuelta al básico gratuito guardada sin pago");
+await page.click("#navStyle");
 log(await page.locator("#styleSection.open").count() === 0,
-  "elegir estilo cierra la hoja y deja ver el árbol");
+  "tocar Diseño otra vez cierra la hoja y deja ver el árbol entero");
 
 // foto real del árbol desde compartir: modo cámara, encuadre y captura
 await page.click("#navShare");
