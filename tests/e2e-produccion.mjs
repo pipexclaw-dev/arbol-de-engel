@@ -70,7 +70,7 @@ const publicUrl = await page.locator(".linkbox").evaluateAll(els =>
   els.map(e => e.innerText.trim()).find(t => t.includes("arbol=") && !t.includes("llave=")) || "");
 log(publicUrl.includes("arbol=") && !publicUrl.includes("llave=") && !publicUrl.includes("regalo="),
   "enlace público del árbol sin llave ni regalo: " + publicUrl);
-const shareHrefs = await page.locator('a[href*="wa.me"], a[href*="facebook.com/sharer"]').evaluateAll(els => els.map(e => decodeURIComponent(e.href)));
+const shareHrefs = await page.locator('#shareSection a[href*="wa.me"], #shareSection a[href*="facebook.com/sharer"]').evaluateAll(els => els.map(e => decodeURIComponent(e.href)));
 log(shareHrefs.length >= 2 && shareHrefs.every(h => !h.includes("llave=") && !h.includes("regalo=")),
   "botones de compartir el árbol no llevan llave ni enlace de regalo");
 
