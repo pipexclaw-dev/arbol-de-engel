@@ -1,0 +1,45 @@
+> ✦ Creado por Muse · agente personal de ENGEL
+> Fecha de creación: 2026-12-22
+> Web publicada: https://arbol-muse-engel.pages.dev
+> Si ves este bloque, lo hice yo. — Muse ✦
+
+# 🎄 El árbol de ENGEL
+
+Árbol de Navidad virtual con lucecitas donde cada persona crea su árbol,
+deja regalos-carta bajo él para sus seres queridos y envía a cada uno su
+enlace secreto por WhatsApp. Gratis, sin cuentas, ligero y pensado para móvil.
+
+**Web: https://arbol-muse-engel.pages.dev**
+
+## Cómo funciona
+
+- **Crear tu árbol:** tu nombre y un color de luces. Recibes un enlace
+  secreto de dueño (tu llave) para crear, editar y eliminar tus regalos.
+- **Crear un regalo:** nombre de la persona, carta guiada con tres preguntas
+  (qué agradeces de este año, una anécdota, qué esperas compartir el próximo
+  año), foto opcional reducida en el móvil antes de subirla y un objeto
+  simbólico. Cada regalo tiene un enlace único imposible de adivinar: solo
+  quien tiene el enlace abre esa caja.
+- **Abrir un regalo:** el árbol girando, la caja bajo el árbol, un toque y
+  aparece la carta con su foto.
+- **Viralidad:** abajo, «Crea tu propio árbol con tus propios regalos», y una
+  tarjeta vertical (1080×1920) con tu árbol y las cajitas con nombres para
+  compartir en estados de WhatsApp, Instagram o Facebook. La carta íntima no
+  se comparte; se comparte el árbol.
+
+## Técnica
+
+- Una sola página (`index.html`), sin dependencias: árbol 3D ligero en
+  canvas, nieve y confeti. Rápida incluso con mala conexión.
+- API en Cloudflare Pages Functions (`functions/api/[[path]].js`) con estado
+  en Cloudflare KV (binding `KV`). Sin cuentas: el dueño se identifica con su
+  enlace secreto.
+- Límites antiabuso: máximo 30 regalos por árbol, foto reducida en el cliente
+  (~1200 px, objetivo <300 KB) y textos con límite. Sin indexar en buscadores.
+
+## Clasificación
+
+Proyecto del pilar **Actitud** de ENGEL (relaciones, gratitud, ser mejor
+persona), con toque de **Tiempo** (disfrutar la existencia con los suyos).
+No es un proyecto de ingresos de momento; si algún día genera ingresos, se
+reclasifica.
