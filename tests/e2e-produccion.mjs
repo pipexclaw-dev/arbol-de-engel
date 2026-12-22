@@ -237,11 +237,21 @@ log(ownerNames.includes("Para ti") && !ownerNames.includes("Otra Persona") &&
     (await page.locator("#justSavedCard").innerText()).includes("nombre oculto"),
   "caja con nombre oculto dice «Para ti» en el árbol del dueño: " + ownerNames.join(", "));
 
+// tercer regalo visible: servirá para ocultar su nombre solo a una persona
+await page.click("#anotherGift");
+await page.waitForSelector("#formCard", { timeout: 10000 });
+await page.fill("#to", "Tercera Persona");
+await page.fill("#thanks", "Gracias también a ti.");
+await page.click("#saveGift");
+await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
+log((await page.evaluate(() => window.__giftNames())).includes("Tercera Persona"),
+  "tercer regalo visible en el árbol del dueño");
+
 // sección compartir desde el navbar: imagen vs enlace del árbol vs enlace de regalo
 await page.click("#navShare");
 await page.waitForSelector("#shareSection.open", { timeout: 5000 });
 const panelText = await page.locator("#shareSection").innerText();
-log(panelText.includes("1. Imagen de mi árbol") && panelText.includes("2. Enlace de mi árbol") && panelText.includes("3. Enlace de cada regalo"),
+log(panelText.includes("1. Foto o vídeo de mi árbol") && panelText.includes("2. Enlace de mi árbol") && panelText.includes("3. Enlace de cada regalo"),
   "compartir separado en imagen / enlace del árbol / enlace de regalo");
 log(panelText.includes("a quien vea tu estado sí le funciona") && !panelText.includes("QR"),
   "aviso WhatsApp: el enlace del pie funciona para quien ve el estado; sin QR");
@@ -320,9 +330,9 @@ for (let i = 0; i < 6; i++) {
   await p2.waitForTimeout(2500);
 }
 const hiddenNames = await p2.evaluate(() => window.__giftNames());
-log(hiddenNames.includes("Para ti") && !hiddenNames.includes("Otra Persona") &&
-    (await p2.locator("body").innerText()).includes("etiqueta"),
-  "con su enlace, la caja oculta se reconoce por el halo y su etiqueta «Para ti»");
+log(hiddenNames.includes("Otra Persona") &&
+    (await p2.locator("body").innerText()).includes("Busca tu nombre"),
+  "con su enlace, su propio nombre siempre visible para él: " + hiddenNames.join(", "));
 await tapGiftBox(p2, 1); // la suya, con halo
 await p2.waitForSelector(".letter", { timeout: 10000 });
 log((await p2.locator(".letter").innerText()).includes("Secreto ajeno"),
@@ -362,6 +372,13 @@ log(!(await page.locator("#treeWrap").isVisible()) &&
     (await page.locator("#saveGift").innerText()).includes("Guardar cambios"),
   "editar también abre su página exclusiva con los datos cargados");
 await page.fill("#thanks", "Gracias editado.");
+log(await page.locator("#visChips .nameChip").count() === 2 &&
+    await page.locator("#visChips .nameChip:disabled").count() === 1,
+  "editor: elegir qué nombres ve esta persona (el oculto global, bloqueado)");
+await page.locator("#visChips .nameChip:not(:disabled)").click(); // Tercera Persona
+log(await page.locator('#visChips .nameChip[aria-pressed="true"]:not(:disabled)').count() === 1,
+  "editor: Tercera Persona marcada como no visible para Persona Prueba");
+await page.screenshot({ path: "/tmp/arbol-visibilidad.png" });
 await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
 for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
@@ -369,12 +386,25 @@ for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
   if (await p2.locator("#tapStatus").count()) break;
   await p2.waitForTimeout(2500);
 }
+const recipNames = await p2.evaluate(() => window.__giftNames());
+log(recipNames.includes("Persona Prueba") && !recipNames.includes("Tercera Persona") &&
+    !recipNames.includes("Otra Persona") &&
+    recipNames.filter(n => n === "Para ti").length === 2 &&
+    !(await p2.locator("body").innerText()).includes("Tercera Persona"),
+  "destinatario no ve los nombres ocultos para él, el suyo sí: " + recipNames.join(", "));
 await tapGiftBox(p2, 0);
 await p2.waitForSelector(".letter");
 log((await p2.locator(".letter").innerText()).includes("Gracias editado"), "edición reflejada en el enlace");
+// en público, Tercera Persona sí se ve: el oculto era solo para ese destinatario
+await p2.goto(toLocal(publicUrl), { waitUntil: "networkidle" });
+log((await p2.locator("body").innerText()).includes("Tercera Persona"),
+  "en el árbol público Tercera Persona sigue visible");
 
-// el dueño abre sus regalos para revisarlos, con Editar en la carta
 await page.click("#navGifts");
+await page.waitForSelector("#giftList", { timeout: 5000 });
+log((await page.locator("#giftList").innerText()).includes("NO VE 1"),
+  "lista del dueño marca qué destinatario no ve un nombre");
+// el dueño abre sus regalos para revisarlos, con Editar en la carta
 await page.waitForSelector('[data-act="view"]', { timeout: 5000 });
 await page.locator('[data-act="view"]').first().click();
 await page.waitForSelector("#ownerLetter .letter", { timeout: 5000 });
@@ -623,6 +653,27 @@ await page.waitForFunction(() => window.__curStyle() === "clasico" &&
 await page.click("#navHome");
 await page.waitForTimeout(400);
 
+// navbar exclusivo: cada botón cierra las demás hojas, solo una abierta
+const openSheets = () => page.evaluate(() =>
+  [...document.querySelectorAll(".owner-sheet.open")].map(e => e.id));
+await page.click("#navShare");
+await page.waitForSelector("#shareSection.open", { timeout: 5000 });
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+log(JSON.stringify(await openSheets()) === '["styleSection"]',
+  "navbar: Diseño cierra Compartir, solo una hoja abierta");
+await page.click("#navGifts");
+await page.waitForSelector("#giftSection.open", { timeout: 5000 });
+log(JSON.stringify(await openSheets()) === '["giftSection"]',
+  "navbar: Regalos cierra Diseño, solo una hoja abierta");
+await page.click("#navShare");
+await page.waitForSelector("#shareSection.open", { timeout: 5000 });
+log(JSON.stringify(await openSheets()) === '["shareSection"]',
+  "navbar: Compartir cierra Regalos, solo una hoja abierta");
+await page.click("#navHome");
+await page.waitForTimeout(400);
+log((await openSheets()).length === 0, "navbar: Inicio cierra todas las hojas");
+
 // foto real del árbol desde compartir: modo cámara, encuadre y captura
 await page.click("#navShare");
 await page.waitForSelector("#shareCardBtn", { timeout: 5000 });
@@ -631,27 +682,50 @@ await page.waitForSelector("#photoBar", { timeout: 10000 });
 log(await page.evaluate(() => window.__photoMode()), "modo cámara abierto sobre el árbol real");
 const photoTree = await page.locator("#treeWrap").boundingBox();
 const photoBarBox = await page.locator("#photoBar").boundingBox();
-log(photoTree.height >= 800 && photoBarBox.height < 96,
-  "foto: árbol a pantalla completa y barra mínima de iconos (árbol " +
+log(photoTree.height >= 800 && photoBarBox.height < 150,
+  "foto: árbol a pantalla completa y barra compacta con chips (árbol " +
   Math.round(photoTree.height) + "px, barra " + Math.round(photoBarBox.height) + "px)");
 await page.locator("#photoZoom").evaluate(e => { e.value = 115; e.dispatchEvent(new Event("input")); });
 await page.waitForTimeout(700);
 await page.screenshot({ path: "/tmp/arbol-camara.png" });
-log(await page.evaluate(() => window.__labelCount()) > 0,
-  "en modo foto las etiquetas se ven por defecto");
-await page.click("#togglePhotoNames");
-await page.waitForFunction(() => window.__photoHideNames() === true &&
-  window.__labelCount() === 0, null, { timeout: 10000 });
-log(await page.locator('#togglePhotoNames[aria-pressed="true"]').count() === 1,
-  "interruptor 🙈 oculta todas las etiquetas solo para la foto");
-await page.screenshot({ path: "/tmp/arbol-camara-sin-nombres.png" });
+log(await page.evaluate(() => window.__labelCount()) === 3,
+  "en modo foto las 3 etiquetas se ven por defecto");
+// pausa: al entrar no gira solo
+log(await page.evaluate(() => window.__photoPaused()) === true,
+  "en modo foto el árbol entra en pausa, quieto para encuadrar");
+const rotP0 = await page.evaluate(() => window.__treeRot());
+await page.waitForTimeout(900);
+const rotP1 = await page.evaluate(() => window.__treeRot());
+log(Math.abs(rotP1 - rotP0) < 0.001,
+  "en pausa el árbol no cambia de posición (" + rotP0.toFixed(3) + " -> " + rotP1.toFixed(3) + ")");
+// play: gira; pausa otra vez: se queda
+await page.click("#photoPause");
+await page.waitForTimeout(1200);
+const rotP2 = await page.evaluate(() => window.__treeRot());
+log(Math.abs(rotP2 - rotP1) > 0.05, "con play el árbol gira en modo foto");
+await page.click("#photoPause");
+await page.waitForTimeout(300);
+const rotP3 = await page.evaluate(() => window.__treeRot());
+await page.waitForTimeout(800);
+log(Math.abs(await page.evaluate(() => window.__treeRot()) - rotP3) < 0.001,
+  "al pausar otra vez se queda quieto donde estaba");
+// ocultar nombres SELECTIVO: solo Persona Prueba, los demás se ven
+log(await page.locator("#photoBar .nameChip").count() === 3 &&
+    await page.locator("#photoBar .nameChip:disabled").count() === 1,
+  "foto: chips por nombre (el oculto global viene bloqueado)");
+await page.locator("#photoBar .nameChip:not(:disabled)").first().click();
+await page.waitForFunction(() => window.__labelCount() === 2 &&
+  window.__photoHiddenNames().length === 1, null, { timeout: 10000 });
+log(await page.locator('#photoBar .nameChip[aria-pressed="true"]:not(:disabled)').count() === 1,
+  "foto: ocultar solo un nombre, los demás siguen en la captura");
+await page.screenshot({ path: "/tmp/arbol-camara-sin-un-nombre.png" });
 const [download] = await Promise.all([
   page.waitForEvent("download", { timeout: 15000 }),
   page.click("#takePhoto"),
 ]);
 log(await page.evaluate(() => !window.__photoMode()), "modo cámara cerrado tras la foto");
 log(await page.evaluate(() => window.__photoHideNames() === false &&
-    window.__labelCount() > 0),
+    window.__labelCount() === 3),
   "tras la foto, las etiquetas vuelven a tu árbol (solo afectó a la captura)");
 const dlPath = "/tmp/tarjeta-arbol.png";
 await download.saveAs(dlPath);
@@ -691,6 +765,42 @@ log(bottomBright.qrWhite < 8000,
 log(bottomBright.pillDark > 8000 && bottomBright.pillGold > 300,
   "la URL va arriba en su píldora, sin tapar regalos (oscuro " +
   bottomBright.pillDark + ", dorado " + bottomBright.pillGold + ")");
+
+// vídeo corto del árbol girando, respetando el nombre oculto elegido
+await page.click("#navShare");
+await page.waitForSelector("#shareCardBtn", { timeout: 5000 });
+await page.click("#shareCardBtn");
+await page.waitForSelector("#photoBar", { timeout: 10000 });
+await page.locator("#photoBar .nameChip:not(:disabled)").first().click();
+await page.waitForFunction(() => window.__labelCount() === 2, null, { timeout: 10000 });
+const [videoDl] = await Promise.all([
+  page.waitForEvent("download", { timeout: 30000 }),
+  page.click("#takeVideo"),
+]);
+log(await page.evaluate(() => window.__videoState()) === "done" &&
+    !await page.evaluate(() => window.__photoMode()),
+  "vídeo grabado (3 vueltas) y modo cámara cerrado al compartir");
+const videoPath = "/tmp/mi-arbol-video." + (videoDl.suggestedFilename().split(".").pop() || "webm");
+await videoDl.saveAs(videoPath);
+const videoInfo = await page.evaluate(() => window.__lastVideo);
+log(fs.statSync(videoPath).size > 100000 && videoInfo &&
+    (videoInfo.type.includes("mp4") || videoInfo.type.includes("webm")),
+  "vídeo vertical generado y descargable (" + fs.statSync(videoPath).size +
+  " bytes, " + (videoInfo && videoInfo.type) + ", " + videoDl.suggestedFilename() + ")");
+log(await page.evaluate(() => window.__labelCount() === 3),
+  "tras el vídeo, las etiquetas vuelven a tu árbol");
+// navbar cierra también el modo foto: nada queda abierto por detrás
+await page.click("#navShare");
+await page.waitForSelector("#shareCardBtn", { timeout: 5000 });
+await page.click("#shareCardBtn");
+await page.waitForSelector("#photoBar", { timeout: 10000 });
+await page.click("#navGifts");
+await page.waitForSelector("#giftSection.open", { timeout: 5000 });
+log(await page.locator("#photoBar").count() === 0 &&
+    JSON.stringify(await openSheets()) === '["giftSection"]',
+  "navbar: Regalos cierra el modo foto y solo queda su hoja");
+await page.click("#navHome");
+await page.waitForTimeout(400);
 
 // escritorio PC 1440x900: árbol grande protagonista, interfaz centrada
 const ctxDesk = await browser.newContext({ viewport: { width: 1440, height: 900 } });

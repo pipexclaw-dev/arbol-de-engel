@@ -47,13 +47,27 @@ async function saveTree(env, tree) {
   await env.KV.put("tree:" + tree.id, JSON.stringify(tree));
 }
 function publicGift(g) {
+  // Para el destinatario: jamás lleva hiddenNames (son tokens de otros
+  // regalos; filtrarlos daría acceso a cartas ajenas).
   return {
     token: g.token, to: g.to, thanks: g.thanks, anecdote: g.anecdote,
     hope: g.hope, object: g.object, photo: g.photo || "", example: !!g.example,
     hideName: !!g.hideName,
   };
 }
-function giftFromBody(body, prev) {
+function ownerGift(g) {
+  // Solo para el dueño con su llave: incluye qué nombres no puede ver
+  // ese destinatario (tokens de otros regalos de su propio árbol).
+  return { ...publicGift(g), hiddenNames: Array.isArray(g.hiddenNames) ? g.hiddenNames : [] };
+}
+function cleanHiddenNames(body, prev, tree) {
+  const raw = Array.isArray(body.hiddenNames) ? body.hiddenNames
+    : (Array.isArray(prev?.hiddenNames) ? prev.hiddenNames : []);
+  const valid = new Set(tree.gifts.map((g) => g.token));
+  if (prev?.token) valid.delete(prev.token); // su propio nombre, siempre visible para él
+  return [...new Set(raw.filter((t) => typeof t === "string" && valid.has(t)))].slice(0, MAX_GIFTS);
+}
+function giftFromBody(body, prev, tree) {
   const photo = typeof body.photo === "string" ? body.photo : (prev?.photo || "");
   if (photo && (!photo.startsWith("data:image/") || photo.length > MAX_PHOTO)) return null;
   return {
@@ -66,6 +80,7 @@ function giftFromBody(body, prev) {
     photo,
     example: !!body.example,
     hideName: !!body.hideName,
+    hiddenNames: cleanHiddenNames(body, prev, tree),
   };
 }
 
@@ -116,7 +131,7 @@ export async function onRequest(context) {
       return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico",
         ...lookOf(tree),
         ownedStyles: [...new Set(["clasico", ...(tree.ownedStyles || []), tree.style || "clasico"])],
-        gifts: tree.gifts.map(publicGift) });
+        gifts: tree.gifts.map(ownerGift) });
     }
     if (route === "tree" && method === "PUT") {
       const body = await request.json().catch(() => ({}));
@@ -163,11 +178,15 @@ export async function onRequest(context) {
       const gift = tree?.gifts.find((g) => g.token === t);
       if (!tree || !gift) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
       // Solo etiquetas de las cajitas y cuál es la tuya: sin tokens ni
-      // contenido de las demás cartas. Nombre oculto = «Para ti» también
-      // aquí: nadie sabe a quién se regaló mirando el árbol.
+      // contenido de las demás cartas. Nombre oculto global = «Para ti»
+      // para todos; y los nombres que el dueño ocultó PARA ESTE
+      // destinatario (hiddenNames) también salen «Para ti» en su vista:
+      // nunca recibe esos nombres. Su propio nombre, siempre visible.
+      const hiddenForMe = new Set(Array.isArray(gift.hiddenNames) ? gift.hiddenNames : []);
       return json({ from: tree.name, color: tree.color, style: tree.style || "clasico",
         ...lookOf(tree),
-        names: tree.gifts.map((x) => x.hideName ? "Para ti" : x.to),
+        names: tree.gifts.map((x) => x.token === t ? x.to
+          : (x.hideName || hiddenForMe.has(x.token)) ? "Para ti" : x.to),
         index: tree.gifts.findIndex((x) => x.token === t),
         gift: publicGift(gift) });
     }
@@ -185,28 +204,28 @@ export async function onRequest(context) {
         if (tree.gifts.length === before) return json({ error: "Ese regalo no existe." }, 404);
         await saveTree(env, tree);
         await env.KV.delete("gift:" + t);
-        return json({ ok: true, gifts: tree.gifts.map(publicGift) });
+        return json({ ok: true, gifts: tree.gifts.map(ownerGift) });
       }
       if (method === "POST") {
         if (tree.gifts.length >= MAX_GIFTS)
           return json({ error: `Este árbol ya tiene ${MAX_GIFTS} regalos, el máximo.` }, 400);
-        const gift = giftFromBody(body, null);
+        const gift = giftFromBody(body, null, tree);
         if (!gift) return json({ error: "La foto es demasiado grande. Prueba con otra." }, 400);
         if (!gift.to) return json({ error: "Pon el nombre de la persona." }, 400);
         tree.gifts.push(gift);
         await saveTree(env, tree);
         await env.KV.put("gift:" + gift.token, JSON.stringify({ treeId: tree.id }));
-        return json({ gift: publicGift(gift), gifts: tree.gifts.map(publicGift) });
+        return json({ gift: ownerGift(gift), gifts: tree.gifts.map(ownerGift) });
       }
       // PUT: editar
       const idx = tree.gifts.findIndex((g) => g.token === body.token);
       if (idx < 0) return json({ error: "Ese regalo no existe." }, 404);
-      const gift = giftFromBody(body, tree.gifts[idx]);
+      const gift = giftFromBody(body, tree.gifts[idx], tree);
       if (!gift) return json({ error: "La foto es demasiado grande. Prueba con otra." }, 400);
       if (!gift.to) return json({ error: "Pon el nombre de la persona." }, 400);
       tree.gifts[idx] = gift;
       await saveTree(env, tree);
-      return json({ gift: publicGift(gift), gifts: tree.gifts.map(publicGift) });
+      return json({ gift: ownerGift(gift), gifts: tree.gifts.map(ownerGift) });
     }
     return json({ error: "Ruta no encontrada." }, 404);
   } catch (e) {

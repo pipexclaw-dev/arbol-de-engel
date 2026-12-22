@@ -259,8 +259,27 @@ textarea{min-height:84px;resize:vertical}
 #previewBar .barTitle{font-weight:800;text-align:center;margin:0 0 4px}
 #previewBar .hint{color:#c9d8ea;text-align:center}
 #previewBar .btn{margin-top:10px}
-/* Barra de foto mínima: zoom + botón cámara + cerrar, solo iconos */
-#photoBar{padding:10px 12px;border-radius:999px}
+/* Barra de foto mínima: zoom + pausa + vídeo + cámara + cerrar, y
+   chips para ocultar nombres concretos solo en esta captura */
+#photoBar{padding:10px 12px;border-radius:24px}
+.photoNames{display:flex;align-items:center;gap:6px;margin-top:8px;overflow-x:auto;
+  scrollbar-width:none;padding-bottom:2px}
+.photoNames::-webkit-scrollbar{display:none}
+.photoNames .pnLbl{flex:none;font-size:.78rem;font-weight:800;color:#c9d8ea}
+.nameChip{flex:none;padding:5px 11px;border-radius:999px;cursor:pointer;
+  border:1.5px solid #ffffff33;background:#ffffff10;color:#fff7e8;
+  font-family:inherit;font-size:.8rem;font-weight:700;white-space:nowrap}
+.nameChip[aria-pressed=true]{background:#ef476f33;border-color:#ef476f;color:#ffb3c6;
+  text-decoration:line-through}
+.nameChip:disabled{opacity:.55;cursor:default;text-decoration:line-through}
+/* Visibilidad por destinatario en el editor de regalo */
+.visBox{margin-top:18px;padding:13px 14px;border:1px solid var(--line);
+  border-radius:16px;background:#ffffff08}
+.visBox strong{display:block;font-size:.98rem}
+.visBox .hint{margin-top:2px}
+.visChips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.visChips .nameChip{border-color:var(--line);background:#ffffff10;color:var(--ink)}
+.visChips .nameChip[aria-pressed=true]{background:#ef476f2e;border-color:#ef476f;color:#ffb3c6}
 #photoBar .photoRow{display:flex;align-items:center;gap:10px}
 #photoBar .zoomIco{font-size:1.05rem;flex:none}
 #photoBar input[type=range]{flex:1;accent-color:var(--gold);margin:0;height:32px;min-width:0}
@@ -364,6 +383,7 @@ body.owner footer{display:none}
 body.gift-editor #ownerNav{display:none}
 body.owner #photoBar,body.owner #previewBar{bottom:104px}
 .owner-sheet{display:none}
+.owner-sheet:not(.open){display:none!important}
 .owner-sheet.open{display:block;position:fixed;left:50%;transform:translateX(-50%);
   bottom:100px;z-index:34;width:min(540px,calc(100vw - 20px));
   max-height:calc(100dvh - 190px);overflow:auto;margin:0;
@@ -486,7 +506,7 @@ let curStyle="clasico",curColor="dorado",giftNames=[];
 let curBackground="minimal",savedBackground="minimal",previewBackground=null;
 let curBackgroundPhoto="",savedBackgroundPhoto="";
 let curOwnerPhoto="",savedOwnerPhoto="",previewOwnerPhoto=false;
-let photoHideNames=false,labelCount=0;
+let photoHiddenNames=new Set(),labelCount=0; // índices ocultos solo en la foto/vídeo
 const S=()=>STYLES[curStyle]||STYLES.clasico;
 function applyStyleVars(){
   const s=S(),r=document.documentElement.style;
@@ -502,7 +522,7 @@ function applyStyleVars(){
 const canvas=$("#tree3d");
 let renderer,scene,camera,world,snowPts,lightsGroup,starMesh;
 let rotY=0.5,velY=reduced?0:0.0035,dragging=false,lastX=0,lastY=0,lastInteract=0;
-let camZoom=1,camLift=0,photoMode=false,highlightIdx=-1,giftAngles=[],giftMeshes=[],highlightHalo=null,onGiftTap=null;
+let camZoom=1,camLift=0,photoMode=false,photoPaused=false,videoState="idle",highlightIdx=-1,giftAngles=[],giftMeshes=[],highlightHalo=null,onGiftTap=null;
 let savedStyle="clasico",previewStyle=null,prevStyle=null;
 const ownedStyles=new Set(["clasico"]);
 window.__treeRot=()=>rotY;
@@ -515,7 +535,10 @@ window.__background=()=>curBackground;
 window.__savedBackground=()=>savedBackground;
 window.__previewBackground=()=>previewBackground;
 window.__ownerPhoto=()=>!!curOwnerPhoto;
-window.__photoHideNames=()=>photoHideNames;
+window.__photoHideNames=()=>photoHiddenNames.size>0;
+window.__photoHiddenNames=()=>[...photoHiddenNames].sort((a,b)=>a-b);
+window.__photoPaused=()=>photoPaused;
+window.__videoState=()=>videoState;
 window.__labelCount=()=>labelCount;
 window.__giftAngles=()=>giftAngles.slice();
 /* Posición en pantalla de una cajita (para pruebas y accesibilidad) */
@@ -559,6 +582,7 @@ if(renderer){
     const wasTap=dragging&&e&&Math.hypot(e.clientX-downX,e.clientY-downY)<9
       &&performance.now()-downT<500;
     dragging=false;lastInteract=performance.now();
+    if(photoMode&&photoPaused)velY=0; // quieto donde lo dejaste
     if(wasTap&&onGiftTap&&!photoMode){
       // Toque (no arrastre): ¿qué cajita hay bajo el dedo?
       const r=canvas.getBoundingClientRect();
@@ -577,7 +601,7 @@ if(renderer){
   canvas.addEventListener("pointercancel",()=>endDrag(null));
   (function loop(now){
     requestAnimationFrame(loop);
-    if(!dragging){
+    if(!dragging&&!(photoMode&&photoPaused)){
       rotY+=velY;velY*=0.94;
       if(!reduced&&now-lastInteract>2800)rotY+=0.0035; // giro suave en reposo
     }
@@ -909,8 +933,9 @@ function buildTree(){
     const a=(idx/Math.max(count,1))*Math.PI*2+(ring?.26:0);
     giftAngles[i]=a;
     const r=ring?3.05:2.62;
-    // En modo foto con «Ocultar nombres», la captura sale sin etiquetas.
-    const showLabel=names.length&&!(photoMode&&photoHideNames);
+    // En modo foto, los nombres elegidos para ocultar salen sin etiqueta
+    // solo en la captura (selectivo, no todo o nada).
+    const showLabel=names.length&&!(photoMode&&photoHiddenNames.has(i));
     if(showLabel)labelCount++;
     const box=giftBox(s.boxes[i%s.boxes.length],showLabel?name:null);
     box.userData.giftIndex=i;
@@ -1502,43 +1527,86 @@ function colorsHTML(selected,compact=false){
    Nada de árbol genérico dibujado: se captura el canvas 3D real, con
    sus regalos y etiquetas, en vertical para estados. Zona inferior
    limpia para el pie de WhatsApp. */
-let photoName="";
-function enterPhotoMode(name){
+let photoName="",photoGifts=[];
+function enterPhotoMode(name,gifts){
   if(!renderer){alert("Tu navegador no cargó el árbol 3D.");return;}
-  photoName=name;photoMode=true;photoHideNames=false;camZoom=.92;camLift=0;
+  photoName=name;photoGifts=gifts||[];
+  photoMode=true;photoPaused=true;velY=0; // quieto al entrar: encuadra sin que se mueva
+  photoHiddenNames=new Set();camZoom=.92;camLift=0;
   document.body.classList.add("photo-open");
   $("#treeWrap").classList.add("photo-mode");
   $(".dragHint").textContent="↔ gira · ↕ encuadra";
   $("#photoBar")?.remove();
   const bar=document.createElement("div");bar.id="photoBar";bar.setAttribute("role","dialog");
-  bar.setAttribute("aria-label","Modo cámara: foto de mi árbol");
+  bar.setAttribute("aria-label","Modo cámara: foto o vídeo de mi árbol");
   bar.innerHTML=`<div class="photoRow">
     <span class="zoomIco" aria-hidden="true">🔍</span>
     <input type="range" id="photoZoom" min="70" max="160" value="92" aria-label="Zoom de la foto">
-    <button id="togglePhotoNames" class="photoIconBtn" aria-pressed="false"
-      aria-label="Ocultar nombres en la foto" title="Ocultar nombres en la foto">🙈</button>
+    <button id="photoPause" class="photoIconBtn" aria-pressed="true"
+      aria-label="Reanudar el giro del árbol" title="Reanudar el giro">▶️</button>
+    <button id="takeVideo" class="photoIconBtn"
+      aria-label="Grabar vídeo corto del árbol girando" title="Vídeo corto (3 vueltas)">🎥</button>
     <button id="takePhoto" aria-label="Tomar foto y compartir" title="Tomar foto y compartir">📸</button>
-    <button id="cancelPhoto" aria-label="Cancelar" title="Cancelar">✕</button></div>`;
+    <button id="cancelPhoto" aria-label="Cancelar" title="Cancelar">✕</button></div>
+  ${photoGifts.length?`<div class="photoNames" role="group" aria-label="Nombres en la captura">
+    <span class="pnLbl">🙈 Ocultar en la foto:</span>
+    ${photoGifts.map((g,i)=>g.hideName
+      ?`<button type="button" class="nameChip" data-i="${i}" disabled aria-pressed="true"
+          title="Nombre ya oculto en el árbol">${esc(g.to)} 🙈</button>`
+      :`<button type="button" class="nameChip" data-i="${i}" aria-pressed="false"
+          aria-label="Ocultar el nombre de ${esc(g.to)} en la captura">${esc(g.to)}</button>`).join("")}
+  </div>`:""}`;
   document.body.appendChild(bar);
   $("#photoZoom").addEventListener("input",e=>{camZoom=e.target.value/100;});
-  // Ocultar nombres solo en esta foto: el árbol no cambia.
-  $("#togglePhotoNames").onclick=e=>{
-    photoHideNames=!photoHideNames;
-    e.currentTarget.setAttribute("aria-pressed",photoHideNames);
-    e.currentTarget.textContent=photoHideNames?"👁️":"🙈";
-    e.currentTarget.title=photoHideNames?"Mostrar nombres en la foto":"Ocultar nombres en la foto";
-    buildTree();
+  // Pausa/play: en foto el árbol no gira solo; gira si arrastras o das play.
+  $("#photoPause").onclick=e=>{
+    photoPaused=!photoPaused;velY=0;
+    if(!photoPaused)lastInteract=0; // giro suave en reposo
+    e.currentTarget.setAttribute("aria-pressed",photoPaused);
+    e.currentTarget.textContent=photoPaused?"▶️":"⏸️";
+    e.currentTarget.title=photoPaused?"Reanudar el giro":"Pausar el giro";
+    e.currentTarget.setAttribute("aria-label",
+      photoPaused?"Reanudar el giro del árbol":"Pausar el giro del árbol");
   };
+  // Ocultar nombres SELECTIVO: toca cada nombre para ocultarlo o mostrarlo
+  // solo en esta captura (foto y vídeo). Tu árbol no cambia.
+  bar.querySelectorAll(".nameChip:not(:disabled)").forEach(chip=>{
+    chip.onclick=()=>{
+      const i=+chip.dataset.i;
+      if(photoHiddenNames.has(i))photoHiddenNames.delete(i);
+      else photoHiddenNames.add(i);
+      chip.setAttribute("aria-pressed",photoHiddenNames.has(i));
+      buildTree();
+    };
+  });
   $("#cancelPhoto").onclick=exitPhotoMode;
   $("#takePhoto").onclick=async()=>{
     const btn=$("#takePhoto");btn.disabled=true;btn.textContent="⏳";
     try{await shareTreePhoto(photoName);}
     finally{exitPhotoMode();}
   };
+  $("#takeVideo").onclick=async()=>{
+    const btn=$("#takeVideo");
+    btn.disabled=true;btn.textContent="⏳";
+    bar.querySelectorAll("button,input").forEach(el=>{el.disabled=true;});
+    try{
+      const ok=await shareTreeVideo(photoName);
+      if(ok)exitPhotoMode();
+      else bar.querySelectorAll("button,input").forEach(el=>{
+        if(!el.classList.contains("nameChip")||el.getAttribute("aria-pressed")==="false"||photoGifts[+el.dataset.i]&&!photoGifts[+el.dataset.i].hideName)el.disabled=false;});
+    }catch(e){
+      videoState="error";
+      alert("No pude grabar el vídeo en este navegador. La foto sí funciona 📸");
+      bar.querySelectorAll("button,input").forEach(el=>{el.disabled=false;});
+      bar.querySelectorAll(".nameChip").forEach((el,i)=>{
+        if(photoGifts[i]?.hideName)el.disabled=true;});
+    }
+    btn.disabled=false;btn.textContent="🎥";
+  };
 }
 function exitPhotoMode(){
-  const hadHidden=photoHideNames;
-  photoMode=false;photoHideNames=false;camZoom=1;camLift=0;
+  const hadHidden=photoHiddenNames.size>0;
+  photoMode=false;photoPaused=false;photoHiddenNames=new Set();camZoom=1;camLift=0;
   if(hadHidden)buildTree(); // las etiquetas vuelven a tu árbol
   document.body.classList.remove("photo-open");
   $("#treeWrap").classList.remove("photo-mode");
@@ -1546,55 +1614,113 @@ function exitPhotoMode(){
   $("#photoBar")?.remove();
   if(renderer)resizeTree();
 }
+/* Tarjeta vertical (foto o fotograma de vídeo): URL arriba, título y el
+   árbol 3D real tal como está encuadrado. Abajo limpio para el pie. */
+function drawTreeCard(x,W,H,name,treeY,treeH){
+  const s=S(),u=W/1080;
+  const g=x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,s.bg[1]);g.addColorStop(1,s.bg[0]);
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.textAlign="center";
+  x.fillStyle="rgba(4,16,32,.78)";
+  x.beginPath();x.roundRect(280*u,42*u,520*u,80*u,40*u);x.fill();
+  x.strokeStyle="rgba(255,217,138,.85)";x.lineWidth=3*u;x.stroke();
+  x.fillStyle="#ffd98a";x.font=`800 ${46*u}px system-ui,sans-serif`;
+  x.fillText("miarbol.pages.dev",W/2,96*u);
+  x.fillStyle=s.light?"#9a6b14":"#ffd166";
+  x.font=`italic 600 ${48*u}px Georgia,serif`;
+  x.fillText("Para mis seres queridos",W/2,196*u);
+  x.fillStyle=s.ink;x.font=`700 ${84*u}px Georgia,serif`;
+  x.fillText("El árbol de",W/2,298*u);
+  x.fillStyle=s.light?"#9a6b14":"#ffd166";x.font=`700 ${112*u}px Georgia,serif`;
+  x.fillText(name.slice(0,16),W/2,418*u);
+  x.drawImage(canvas,0,treeY,W,treeH);
+}
+function setupCapture(W,H){
+  window.__capturing=true;
+  renderer.setPixelRatio(1);renderer.setSize(W,H,false);
+  camera.aspect=W/H;camera.updateProjectionMatrix();
+  camera.position.set(0,3.2+camLift,
+    11.8*Math.max(1,Math.min(1.95,0.95/(W/H)))/camZoom);
+  camera.lookAt(0,2.35+camLift*0.55,0);
+  scene.background=null;
+}
+function restoreCapture(){
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  window.__capturing=false;resizeTree();
+}
 function treePhotoBlob(name){
   return new Promise(res=>{
     const c=document.createElement("canvas");c.width=1080;c.height=1920;
-    const x=c.getContext("2d"),s=S();
-    const g=x.createLinearGradient(0,0,0,1920);
-    g.addColorStop(0,s.bg[1]);g.addColorStop(1,s.bg[0]);
-    x.fillStyle=g;x.fillRect(0,0,1080,1920);
-    // La URL arriba del todo, legible y sin tapar los regalos
-    x.textAlign="center";
-    x.fillStyle="rgba(4,16,32,.78)";
-    x.beginPath();x.roundRect(280,42,520,80,40);x.fill();
-    x.strokeStyle="rgba(255,217,138,.85)";x.lineWidth=3;x.stroke();
-    x.fillStyle="#ffd98a";x.font="800 46px system-ui,sans-serif";
-    x.fillText("miarbol.pages.dev",540,96);
-    x.fillStyle=s.light?"#9a6b14":"#ffd166";
-    x.font="italic 600 48px Georgia,serif";
-    x.fillText("Para mis seres queridos",540,196);
-    x.fillStyle=s.ink;x.font="700 84px Georgia,serif";
-    x.fillText("El árbol de",540,298);
-    x.fillStyle=s.light?"#9a6b14":"#ffd166";x.font="700 112px Georgia,serif";
-    x.fillText(name.slice(0,16),540,418);
-    // Captura del árbol 3D REAL a alta resolución, tal como lo encuadró
-    const W=1080,H=1140;window.__capturing=true;
-    renderer.setPixelRatio(1);renderer.setSize(W,H,false);
-    camera.aspect=W/H;camera.updateProjectionMatrix();
-    camera.position.set(0,3.2+camLift,
-      11.8*Math.max(1,Math.min(1.95,0.95/(W/H)))/camZoom);
-    camera.lookAt(0,2.35+camLift*0.55,0);
-    scene.background=null;
+    const x=c.getContext("2d");
+    const W=1080,H=1140;
+    setupCapture(W,H);
     renderer.render(scene,camera);
-    x.drawImage(canvas,0,450,W,H);
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-    window.__capturing=false;resizeTree();
+    drawTreeCard(x,1080,1920,name,450,H);
+    restoreCapture();
     // De 1600 a 1920 queda limpio: ahí va el pie del estado de WhatsApp
     c.toBlob(b=>res(b),"image/png");
   });
 }
-async function shareTreePhoto(name){
-  const blob=await treePhotoBlob(name);
-  const file=new File([blob],"mi-arbol.png",{type:"image/png"});
-  const text=`🎄 Ya dejé regalos bajo mi árbol para mis seres queridos. Crea tu propio árbol, es gratis: ${rootLink()}`;
+const shareText=() =>
+  `🎄 Ya dejé regalos bajo mi árbol para mis seres queridos. Crea tu propio árbol, es gratis: ${rootLink()}`;
+async function shareFile(file,name,what){
   if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],text,title:"El árbol de "+name});return;}
-    catch(e){if(e.name==="AbortError")return;}
+    try{await navigator.share({files:[file],text:shareText(),title:"El árbol de "+name});return true;}
+    catch(e){if(e.name==="AbortError")return true;}
   }
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);a.download="mi-arbol.png";a.click();
+  a.href=URL.createObjectURL(file);a.download=file.name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  alert("Foto descargada 📸 Súbela a tu estado de WhatsApp o a Instagram y pega este enlace: "+rootLink());
+  alert(what+" descargado 🎄 Súbelo a tu estado de WhatsApp o a Instagram y pega este enlace: "+rootLink());
+  return true;
+}
+async function shareTreePhoto(name){
+  const blob=await treePhotoBlob(name);
+  await shareFile(new File([blob],"mi-arbol.png",{type:"image/png"}),name,"Foto");
+}
+/* Vídeo corto: el árbol da tres vueltas en vertical para estados,
+   con título y URL arriba y los nombres ocultos que elegiste.
+   MediaRecorder sobre un canvas compuesto; si el navegador no puede,
+   aviso claro y la foto sigue funcionando. */
+async function shareTreeVideo(name){
+  const mime=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9",
+    "video/webm;codecs=vp8","video/webm"]
+    .find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+  const c=document.createElement("canvas");c.width=720;c.height=1280;
+  if(!mime||!c.captureStream){
+    videoState="unsupported";
+    alert("Este navegador no puede grabar vídeo del árbol 🎥 Prueba la foto 📸, que sí funciona.");
+    return false;
+  }
+  videoState="recording";
+  const x=c.getContext("2d"),W=720,H=760;
+  setupCapture(W,H);
+  const stream=c.captureStream(30);
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6000000});
+  const chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  const stopped=new Promise(r=>{rec.onstop=r;});
+  const startRot=rotY,dur=7200,t0=performance.now();
+  rec.start(250);
+  await new Promise(done=>{
+    (function frame(now){
+      const t=Math.min((now-t0)/dur,1);
+      const e=t*t*(3-2*t); // suave al arrancar y al parar: tres vueltas exactas
+      rotY=startRot+e*Math.PI*6;
+      renderer.render(scene,camera);
+      drawTreeCard(x,720,1280,name,300,H);
+      if(t<1)requestAnimationFrame(frame);else done();
+    })(t0);
+  });
+  rec.stop();await stopped;
+  rotY=startRot;velY=0;restoreCapture();
+  const type=mime.split(";")[0],ext=type.includes("mp4")?"mp4":"webm";
+  const blob=new Blob(chunks,{type});
+  window.__lastVideo={type,size:blob.size,duration:dur};
+  videoState="done";
+  await shareFile(new File([blob],"mi-arbol."+ext,{type}),name,"Vídeo");
+  return true;
 }
 
 /* ---------- Foto: reducir en el móvil antes de subir ---------- */
@@ -1807,10 +1933,10 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   <section class="card owner-sheet" id="shareSection" aria-label="Compartir mi árbol">
     ${sheetHead("Comparte tu árbol")}
     <p class="hint">Hay tres cosas distintas. No se mezclan:</p>
-    <h3>📸 1. Imagen de mi árbol</h3>
-    <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. Se abre la cámara sobre tu árbol 3D de verdad: lo giras, eliges el encuadre y tomas la foto con tus cajitas. El mensaje con el enlace va en el texto que la acompaña.</p>
+    <h3>📸 1. Foto o vídeo de mi árbol</h3>
+    <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. Se abre la cámara sobre tu árbol 3D de verdad, quieto para encuadrar: lo giras tú o das play, eliges qué nombres se ven y tomas la foto 📸 o un vídeo corto 🎥 de tres vueltas con tus cajitas. El mensaje con el enlace va en el texto que la acompaña.</p>
     <p class="hint">💡 En tu vista «Mi estado» el enlace del pie no se toca porque eres el dueño; a quien vea tu estado sí le funciona. La foto lleva el dominio en grande arriba, sin tapar tus regalos.</p>
-    <button class="btn btn-gold" id="shareCardBtn">Tomar foto de mi árbol 📸</button>
+    <button class="btn btn-gold" id="shareCardBtn">Foto o vídeo de mi árbol 📸🎥</button>
     <h3>🔗 2. Enlace de mi árbol</h3>
     <p class="hint">Enlace público de tu árbol, sin tu llave: quien entra gira el árbol y busca su nombre en las cajitas, pero las cartas no se abren desde ahí.</p>
     <p class="linkbox" style="margin-top:10px">${esc(publicTreeLink(treeId))}</p>
@@ -1830,7 +1956,14 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   /* Hojas del navbar: una abierta cada vez, volver fácil */
   const sheets={gifts:$("#giftSection"),style:$("#styleSection"),share:$("#shareSection")};
   const navBtns={gifts:$("#navGifts"),style:$("#navStyle"),share:$("#navShare")};
+  function closeOverlays(){
+    $("#modalRoot").innerHTML="";
+    if(photoMode)exitPhotoMode();
+    const ol=$("#ownerLetter");
+    if(ol){ol.classList.add("hidden");ol.innerHTML="";}
+  }
   function openSheet(name){
+    if(name)closeOverlays(); // solo una ventana abierta a la vez
     if(name!=="style")cancelPreview(); // salir de Diseño = diseño real
     for(const k of Object.keys(sheets)){
       sheets[k].classList.toggle("open",k===name);
@@ -1865,7 +1998,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     root.querySelector(".modal").addEventListener("click",e=>{
       if(e.target.classList.contains("modal"))close();});
   }
-  $("#navKey").onclick=()=>{closeSheets();openKeyModal();};
+  $("#navKey").onclick=()=>{closeSheets();closeOverlays();openKeyModal();};
   /* Inicio: cierra ventanas, menús y hojas; vista limpia del árbol */
   $("#navHome").onclick=()=>{
     closeSheets(); // también restaura el diseño real si previsualizabas
@@ -1887,8 +2020,8 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       gifts.map(g=>g.hideName?"Para ti":g.to),savedStyle,tree);
     listEl.innerHTML=gifts.length?gifts.map(g=>`
       <div class="gift-item">
-        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}
-          <small>${OBJECTS[g.object]?.n||""} · ${g.hideName?"en el árbol su caja dice «Para ti»":"enlace secreto listo para enviar"}</small></div>
+        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}${g.hiddenNames?.length?`<span class="tag" title="No verá: ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}">👁️ NO VE ${g.hiddenNames.length}</span>`:""}
+          <small>${OBJECTS[g.object]?.n||""} · ${g.hideName?"en el árbol su caja dice «Para ti»":"enlace secreto listo para enviar"}${g.hiddenNames?.length?` · no verá a ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}`:""}</small></div>
         <button class="mini" data-act="view" data-t="${g.token}">Ver</button>
         <button class="mini" data-act="send" data-t="${g.token}">Enviar</button>
         <button class="mini" data-act="edit" data-t="${g.token}">Editar</button>
@@ -1897,7 +2030,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       :`<p class="hint">Todavía no hay regalos. Crea el primero con el botón de abajo 👇</p>`;
   }
   renderList(tree.gifts);
-  $("#shareCardBtn").onclick=()=>{closeSheets();enterPhotoMode(tree.name);};
+  $("#shareCardBtn").onclick=()=>{closeSheets();enterPhotoMode(tree.name,tree.gifts);};
   $("#copyPublic").onclick=e=>copyText(publicTreeLink(treeId),e.target);
   const saveLook=async()=>{
     try{await api("/api/tree",{method:"PUT",
@@ -1957,7 +2090,10 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     const editing=gift?gift.token:null;
     let object=gift&&GALLERY_OBJECTS.includes(gift.object)?gift.object:"corazon";
     let photoData=gift?.photo||"";
-    closeSheets();document.body.classList.add("gift-editor");
+    // Qué nombres NO puede ver este destinatario en tu árbol (tokens).
+    const hiddenFor=new Set(Array.isArray(gift?.hiddenNames)?gift.hiddenNames:[]);
+    const otherGifts=tree.gifts.filter(g=>g.token!==(gift?.token||""));
+    closeSheets();closeOverlays();document.body.classList.add("gift-editor");
     app.innerHTML=`
     <section class="card editorCard" id="formCard">
       <h2 id="formTitle">${gift?"Editar regalo para "+esc(gift.to):"🎁 Nuevo regalo"}</h2>
@@ -1970,6 +2106,21 @@ async function viewOwner(treeId,owner,isNew,saved=null){
         <span>Su caja dirá «Para ti»: nadie sabrá que le regalaste a esa persona. Su enlace abre su carta igual.</span></span>
         <span class="sw" aria-hidden="true"></span>
       </label>
+      <div class="visBox">
+        <strong>👀 ¿Qué nombres puede ver esta persona?</strong>
+        <p class="hint">Cuando entre con su enlace verá tu árbol y buscará su caja.
+        Toca un nombre para que <strong>no</strong> lo vea: esa caja le dirá «Para ti».
+        Su propio nombre siempre lo verá. Por defecto ve todos.</p>
+        ${otherGifts.length?`<div class="visChips" id="visChips" role="group"
+          aria-label="Nombres que esta persona no verá">
+          ${otherGifts.map(g=>g.hideName
+            ?`<button type="button" class="nameChip" data-t="${g.token}" disabled aria-pressed="true"
+                title="Nombre oculto para todo el mundo">${esc(g.to)} 🙈</button>`
+            :`<button type="button" class="nameChip" data-t="${g.token}"
+                aria-pressed="${hiddenFor.has(g.token)}"
+                aria-label="Ocultar el nombre de ${esc(g.to)} para esta persona">${esc(g.to)}</button>`).join("")}
+        </div>`:`<p class="hint">Todavía no hay otros regalos en tu árbol: no hay nombres que ocultar.</p>`}
+      </div>
       <label for="thanks">💛 ¿Qué agradeces de haberle tenido este año contigo? <span class="req" aria-hidden="true">*</span></label>
       <textarea id="thanks" maxlength="1200" placeholder="Gracias por…">${esc(gift?.thanks||"")}</textarea>
       <label for="anecdote">😄 Una anécdota de este año juntos</label>
@@ -2014,9 +2165,15 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     </section>`;
     window.scrollTo(0,0);
     mountObject($("#objPreview"),object);
+    $("#visChips")?.addEventListener("click",e=>{
+      const b=e.target.closest("button");if(!b||b.disabled)return;
+      if(hiddenFor.has(b.dataset.t))hiddenFor.delete(b.dataset.t);
+      else hiddenFor.add(b.dataset.t);
+      b.setAttribute("aria-pressed",hiddenFor.has(b.dataset.t));
+    });
     const snapshot=()=>JSON.stringify({to:$("#to").value,thanks:$("#thanks").value,
       anecdote:$("#anecdote").value,hope:$("#hope").value,object,photo:photoData,
-      hideName:$("#hideName").checked});
+      hideName:$("#hideName").checked,hiddenNames:[...hiddenFor].sort()});
     const initial=snapshot();
     const showFormErr=m=>{const e=$("#formErr");e.textContent=m;e.classList.remove("hidden");};
     function selectObject(o){
@@ -2082,7 +2239,8 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       if(!validate())return;
       const body={treeId,owner,to:$("#to").value.trim(),thanks:$("#thanks").value.trim(),
         anecdote:$("#anecdote").value.trim(),hope:$("#hope").value.trim(),object,photo:photoData,
-        hideName:$("#hideName").checked,example:gift?!!gift.example:false};
+        hideName:$("#hideName").checked,hiddenNames:[...hiddenFor],
+        example:gift?!!gift.example:false};
       const btn=$("#saveGift");btn.disabled=true;btn.textContent="Guardando…";
       $("#cancelGift").disabled=true;
       try{
