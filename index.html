@@ -49,7 +49,18 @@ h1{font-family:var(--serif);font-size:2.15rem;font-weight:700;margin:.15em 0 .05
   transition:height .3s ease}
 /* Con la hoja de diseño abierta el árbol se encoge un poco para verse
    entero de fondo mientras deslizas el slider de estilos. */
-body.style-sheet-open #treeWrap{height:min(33dvh,310px)}
+body.style-sheet-open #treeWrap{height:min(26dvh,240px)}
+body.style-sheet-open .ribbon,body.style-sheet-open .sub{display:none}
+body.style-sheet-open h1{font-size:1.5rem}
+/* Hoja de diseño compacta: que quepa sin tapar el árbol de fondo */
+#styleSection.open{padding:14px 18px}
+#styleSection label{margin:10px 0 4px}
+#styleSection .colors{gap:10px;margin-top:2px}
+#styleSection .colors .dot{width:38px;height:38px}
+#styleSection .style-card img{height:72px}
+#styleSection .style-card .meta{padding:7px 10px 9px}
+#styleSection .previewInline{padding:10px 12px;margin-top:8px}
+#styleSection .previewInline .btn{padding:10px 6px;margin-top:8px}
 #tree3d{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
 #tree3d:active{cursor:grabbing}
 .dragHint{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
@@ -904,7 +915,7 @@ function showPreviewBar(styleId,onKeep,onBack,host,keepLabel){
   tag.textContent="👀 Vista previa · aún no es tuyo";
   $("#treeWrap").appendChild(tag);
   const inner=`<p class="barTitle">Así se ve «${esc(s.n)}» en tu árbol</p>
-    <p class="hint">Míralo bien de fondo. Nadie paga sin verlo puesto: el pago es simulado (demo, 0,00 € reales).</p>
+    <p class="hint">Nadie paga sin verlo puesto: pago simulado (demo, 0,00 €).</p>
     <div class="row">
       <button class="btn btn-gold" id="previewKeep">${esc(keepLabel)}</button>
       <button class="btn btn-ghost" id="previewBack">Volver a mi estilo</button>
@@ -1203,7 +1214,6 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   </section>
   <section class="card owner-sheet" id="styleSection" aria-label="Diseño del árbol">
     ${sheetHead("Diseño de tu árbol")}
-    <p class="hint">Desliza el slider y mira cada estilo puesto en tu árbol, de fondo. El básico, «Clásico dorado», es gratis; los premium se pagan solo en simulación (demo: no se cobra nada).</p>
     <label>Color de las lucecitas</label>
     ${colorsHTML(tree.color)}
     <label>Estilo de tu árbol</label>
@@ -1240,8 +1250,10 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       navBtns[k].setAttribute("aria-pressed",k===name);
     }
     document.body.classList.toggle("style-sheet-open",name==="style");
-    if(name==="style") // slider centrado en tu estilo, sin vista previa
+    if(name==="style"){ // árbol arriba visible y slider centrado en tu estilo
+      scrollTo({top:0,behavior:reduced?"auto":"smooth"});
       requestAnimationFrame(()=>centerStyleCard(previewStyle||savedStyle,true));
+    }
   }
   function closeSheets(){openSheet(null);}
   for(const k of Object.keys(navBtns))

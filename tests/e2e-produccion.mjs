@@ -294,6 +294,13 @@ log(await page.evaluate(() => window.__previewStyle()) === "neon" &&
 log((await page.evaluate(() => scrollY)) === scrollY0,
   "sin scroll vertical de página al deslizar el slider");
 await page.screenshot({ path: "/tmp/arbol-slider.png" });
+const treeBox2 = await page.locator("#treeWrap").boundingBox();
+const sheetBox = await page.locator("#styleSection").boundingBox();
+log(sheetBox.y > treeBox2.y + treeBox2.height - 60,
+  "la hoja de diseño no tapa el árbol (hoja y=" + Math.round(sheetBox.y) +
+  ", árbol acaba y=" + Math.round(treeBox2.y + treeBox2.height) + ")");
+log(await page.locator("#previewKeep").isVisible() && await page.locator("#previewBack").isVisible(),
+  "Me lo quedo y Volver visibles sin scroll dentro de la hoja");
 await page.click("#previewBack");
 await page.waitForFunction(() => !document.querySelector("#previewKeep"));
 log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1 &&
