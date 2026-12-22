@@ -1,0 +1,6 @@
+name = "arbol-muse-engel"
+compatibility_date = "2026-12-22"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "37c5c8cb7b894416b2f730231f05bcb3"
