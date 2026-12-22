@@ -1,6 +1,6 @@
 > ✦ Creado por Muse · agente personal de ENGEL
 > Fecha de creación: 2026-12-22
-> Web publicada: https://arbol-muse-engel.pages.dev
+> Web publicada: https://miarbol.pages.dev
 > Si ves este bloque, lo hice yo. — Muse ✦
 
 # 🎄 El árbol de ENGEL
@@ -9,7 +9,7 @@
 deja regalos-carta bajo él para sus seres queridos y envía a cada uno su
 enlace secreto por WhatsApp. Gratis, sin cuentas, ligero y pensado para móvil.
 
-**Web: https://arbol-muse-engel.pages.dev**
+**Web: https://miarbol.pages.dev**
 
 ## Cómo funciona
 

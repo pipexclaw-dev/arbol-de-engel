@@ -1,9 +1,9 @@
 // Prueba de flujo completo en producción, viewport móvil.
-// Uso: BASE_URL=https://arbol-muse-engel.pages.dev node tests/e2e-produccion.mjs
+// Uso: BASE_URL=https://miarbol.pages.dev node tests/e2e-produccion.mjs
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-core");
 import fs from "node:fs";
 
-const BASE = process.env.BASE_URL || "https://arbol-muse-engel.pages.dev";
+const BASE = process.env.BASE_URL || "https://miarbol.pages.dev";
 const exe = fs.readdirSync(process.env.HOME + "/.cache/ms-playwright")
   .filter(d => d.startsWith("chromium")).sort().pop();
 const browser = await chromium.launch({
