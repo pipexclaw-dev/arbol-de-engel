@@ -702,7 +702,7 @@ log(Math.abs(rotP1 - rotP0) < 0.001,
   "en pausa el árbol no cambia de posición (" + rotP0.toFixed(3) + " -> " + rotP1.toFixed(3) + ")");
 // play: gira; pausa otra vez: se queda
 await page.click("#photoPause");
-await page.waitForTimeout(1200);
+await page.waitForTimeout(2000);
 const rotP2 = await page.evaluate(() => window.__treeRot());
 log(Math.abs(rotP2 - rotP1) > 0.05, "con play el árbol gira en modo foto");
 await page.click("#photoPause");

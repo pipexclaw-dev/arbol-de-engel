@@ -603,7 +603,7 @@ if(renderer){
     requestAnimationFrame(loop);
     if(!dragging&&!(photoMode&&photoPaused)){
       rotY+=velY;velY*=0.94;
-      if((!reduced||(photoMode&&!photoPaused))&&now-lastInteract>2800)rotY+=0.0035; // giro suave en reposo
+      if((!reduced||(photoMode&&!photoPaused))&&now-lastInteract>2800)rotY+=photoMode?0.007:0.0035; // giro suave en reposo
     }
     world.rotation.y=rotY;
     // Encuadre entero sea cual sea el aspecto: en pantalla completa
