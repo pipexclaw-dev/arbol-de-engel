@@ -1174,6 +1174,39 @@ log((await p2.locator("body").innerText()).includes("no existe o fue eliminado")
   log(before.gift.locked === true && !JSON.stringify(before).includes("SECRETO 25") &&
     tryOpen.locked === true && tryOpen.openedAt === null,
     "antes del 25: carta bloqueada en servidor e intento no marca visto");
+  // Emergente «Espera un poquito» (22/12 noche, captura de ENGEL):
+  // al tocar su caja antes del 25 sale modal centrado, sin mensaje
+  // duplicado en línea; cierra con «Vale, me espero» y tocando fuera.
+  for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    const pWait = await (await browser.newContext({ viewport: vp })).newPage();
+    await pWait.goto(`${LOCAL}/?regalo=${encodeURIComponent(lg.gift.token)}`,
+      { waitUntil: "networkidle" });
+    await pWait.waitForSelector("#tapStatus", { timeout: 10000 });
+    await tapGiftBox(pWait, 0);
+    await pWait.waitForSelector(".modal-center #waitOk", { timeout: 5000 });
+    const waitText = await pWait.locator(".modal-center .sheet").innerText();
+    log(waitText.includes("Espera un poquito") &&
+      waitText.includes("ya casi es 25 de diciembre") &&
+      waitText.includes("Vale, me espero") &&
+      (await pWait.locator("#tapStatus").innerText()).trim() === "" &&
+      await pWait.locator("#letterBox .card").count() === 0 &&
+      await pWait.locator(".letter").count() === 0,
+      `antes del 25 (${vp.width}px): emergente con gracia, sin duplicado en línea ni carta`);
+    if (vp.width < 600) {
+      await pWait.screenshot({ path: "/tmp/arbol-espera-modal.png" });
+      await pWait.click("#waitOk");
+    } else {
+      await pWait.mouse.click(24, 24); // tocar fuera, en el fondo
+    }
+    await pWait.waitForFunction(() => !document.querySelector(".modal-center"),
+      null, { timeout: 5000 });
+    log(true, `emergente se cierra (${vp.width < 600 ? "botón Vale, me espero" : "tocando fuera"})`);
+    await pWait.close();
+  }
+  const stillLocked = await (await fetch(LOCAL + "/api/gift?token=" +
+    encodeURIComponent(lg.gift.token))).json();
+  log(stillLocked.gift.locked === true && !stillLocked.gift.openedAt,
+    "tocar la caja y cerrar la emergente no marca 👀 visto");
   envLocal.FAKE_NOW = Date.UTC(2026, 11, 24, 23, 30); // 25 dic 00:30 Madrid
   const after25 = await (await fetch(LOCAL + "/api/gift?token=" +
     encodeURIComponent(lg.gift.token))).json();
