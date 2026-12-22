@@ -1157,6 +1157,18 @@ log((await p2.locator("body").innerText()).includes("no existe o fue eliminado")
   await pa.waitForSelector("#counters .counter", { timeout: 5000 });
   log((await pa.locator("#counters").innerText()).includes("árboles"),
     "admin: la página /admin entra con clave y muestra contadores");
+  // Árboles colapsables: cerrados por defecto, cabecera con resumen,
+  // expandir/colapsar todos y buscador que despliega coincidencias.
+  const cards = () => pa.evaluate(() => [...document.querySelectorAll("[data-tree-card]")]
+    .map(d => ({ open: d.open, summary: d.querySelector("summary").textContent })));
+  let cs = await cards();
+  log(cs.length >= 1 && cs.every(x => !x.open) &&
+      cs.some(x => /regalo\(s\)/.test(x.summary) && /abierto\(s\)/.test(x.summary)),
+    "admin: árboles cerrados por defecto con regalos/abiertos en cabecera");
+  await pa.click("#expandAll");
+  log((await cards()).every(x => x.open), "admin: expandir todos abre todos los árboles");
+  await pa.click("#collapseAll");
+  log((await cards()).every(x => !x.open), "admin: colapsar todos cierra todos los árboles");
   await pa.close();
 
   // Borrar desde admin un árbol de usar y tirar creado en local

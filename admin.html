@@ -25,6 +25,16 @@ input[type=password],input[type=search]{width:100%;padding:13px 14px;border-radi
 .counter b{display:block;font-size:1.8rem;color:var(--gold2)}
 .tree-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .tree-head h2{margin:0;font-family:Georgia,serif;color:var(--gold2)}
+details.tree-card{padding:0;overflow:hidden}
+details.tree-card>summary{list-style:none;cursor:pointer;padding:16px 18px;display:flex;
+  justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+details.tree-card>summary::-webkit-details-marker{display:none}
+details.tree-card>summary:hover{background:#ffffff0d}
+details.tree-card>summary h2{margin:0;font-family:Georgia,serif;color:var(--gold2);font-size:1.25rem}
+.tree-meta{color:var(--muted);font-size:.92rem;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.tree-meta .chev{color:var(--gold2);font-size:1.1rem;transition:transform .15s}
+details.tree-card[open ]>summary .chev{transform:rotate(90deg)}
+.tree-body{padding:0 18px 18px;border-top:1px solid var(--line)}
 .gift{border-top:1px solid var(--line);padding:10px 0}
 .gift-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 details summary{cursor:pointer;color:var(--muted);font-size:.92rem;margin-top:4px}
@@ -55,6 +65,8 @@ a{color:var(--gold2)}
     <input type="search" id="search" placeholder="🔎 Buscar por nombre del árbol o de la persona…">
     <div class="row" style="justify-content:flex-start">
       <button class="btn btn-ghost" id="reload">↻ Actualizar</button>
+      <button class="btn btn-ghost" id="expandAll">▾ Expandir todos</button>
+      <button class="btn btn-ghost" id="collapseAll">▸ Colapsar todos</button>
       <button class="btn btn-ghost" id="logout">Salir</button>
     </div>
     <p class="hint" id="status"></p>
@@ -68,6 +80,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let KEY=sessionStorage.getItem("arbolAdminKey")||"";
 let DATA=null;
+const OPEN=new Set();
 async function api(path,opts={}){
   const r=await fetch(path,{...opts,headers:{"x-admin-key":KEY,...(opts.headers||{})}});
   const d=await r.json().catch(()=>({}));
@@ -125,15 +138,24 @@ function render(){
     ||t.gifts.some(g=>g.to.toLowerCase().includes(q)));
   $("#status").textContent=trees.length?`Mostrando ${trees.length} de ${c.trees} árboles.`:"Sin resultados.";
   $("#trees").innerHTML=trees.map(t=>`
-  <section class="card">
-    <div class="tree-head">
+  <details class="card tree-card" data-tree-card="${esc(t.id)}"${q||OPEN.has(t.id)?" open":""}>
+    <summary>
       <h2>🎄 ${esc(t.name)}</h2>
+      <span class="tree-meta">
+        <span>🎁 ${t.gifts.length} regalo(s)</span>
+        <span style="color:#35c759">👀 ${t.gifts.filter(g=>g.openedAt).length} abierto(s)</span>
+        <span>${t.created?new Date(t.created).toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"}):""}</span>
+        <span class="chev">▸</span>
+      </span>
+    </summary>
+    <div class="tree-body">
+    <div class="tree-head" style="margin-top:12px">
+      <a href="/?arbol=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Ver árbol público</a>
       <button class="btn btn-danger" data-del-tree="${esc(t.id)}" data-name="${esc(t.name)}">Eliminar árbol</button>
     </div>
     <p class="hint">Creado: ${t.created?new Date(t.created).toLocaleString("es-ES"):"—"} ·
       estilo ${esc(t.style)} · fondo ${esc(t.background)} · luces ${esc(t.color)} ·
-      ${t.gifts.length} regalo(s)${t.hasOwnerPhoto?" · con cuadro":""}${t.hasBackgroundPhoto?" · fondo foto propia":""}<br>
-      <a href="/?arbol=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Ver árbol público</a></p>
+      ${t.gifts.length} regalo(s)${t.hasOwnerPhoto?" · con cuadro":""}${t.hasBackgroundPhoto?" · fondo foto propia":""}</p>
     ${t.gifts.map(g=>`
     <div class="gift">
       <div class="gift-head">
@@ -148,7 +170,8 @@ function render(){
         <div class="letter">${esc([g.thanks,g.anecdote,g.hope].filter(Boolean).join("\n\n"))}</div>
       </details>
     </div>`).join("")||'<p class="hint">Sin regalos todavía.</p>'}
-  </section>`).join("");
+    </div>
+  </details>`).join("");
 }
 async function load(){
   DATA=await api("/api/admin");
@@ -164,6 +187,13 @@ $("#enter").onclick=async()=>{
 };
 $("#key").addEventListener("keydown",e=>{if(e.key==="Enter")$("#enter").click();});
 $("#search").addEventListener("input",render);
+$("#expandAll").onclick=()=>{document.querySelectorAll("[data-tree-card]").forEach(d=>{d.open=true;OPEN.add(d.dataset.treeCard);});};
+$("#collapseAll").onclick=()=>{document.querySelectorAll("[data-tree-card]").forEach(d=>{d.open=false;});OPEN.clear();};
+document.addEventListener("toggle",e=>{
+  const d=e.target.closest&&e.target.closest("[data-tree-card]");
+  if(!d||e.target!==d)return;
+  if(d.open)OPEN.add(d.dataset.treeCard);else OPEN.delete(d.dataset.treeCard);
+},true);
 $("#reload").onclick=()=>load().catch(e=>{$("#status").textContent=e.message;});
 $("#logout").onclick=()=>{KEY="";sessionStorage.removeItem("arbolAdminKey");location.reload();};
 document.addEventListener("click",async e=>{
