@@ -16,6 +16,7 @@ const log = (ok, msg) => { console.log((ok ? "✅ " : "❌ ") + msg); if (!ok) p
 import http from "node:http";
 const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url));
 const ogPng = fs.readFileSync(new URL("../og.png", import.meta.url));
+const musicaMp3 = fs.readFileSync(new URL("../musica.mp3", import.meta.url));
 const threeJs = fs.readFileSync(new URL("../vendor/three.module.min.js", import.meta.url));
 const server = http.createServer((req, res) => {
   if (req.url.startsWith("/vendor/fonts/")) {
@@ -24,6 +25,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.url.startsWith("/vendor/")) { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(threeJs); }
   if (req.url.startsWith("/og.png")) { res.writeHead(200, { "content-type": "image/png" }); return res.end(ogPng); }
+  if (req.url.startsWith("/musica.mp3")) { res.writeHead(200, { "content-type": "audio/mpeg" }); return res.end(musicaMp3); }
   res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(indexHtml);
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
@@ -113,6 +115,20 @@ const sampleNames = await page.evaluate(() => window.__giftNames());
 log(["Papá", "Mamá", "Hermana", "Tía"].every(n => sampleNames.includes(n)),
   "etiquetas familiares de muestra: " + sampleNames.join(", "));
 await page.screenshot({ path: "/tmp/arbol-landing.png" });
+// música: botón claro, nada suena solo al cargar; activar y silenciar
+log(await page.locator("#musicBtn").isVisible() &&
+    await page.evaluate(() => !window.__musicPlaying() && !window.__musicOn()),
+  "música: botón visible y sin autoplay con sonido al cargar");
+await page.click("#musicBtn");
+await page.waitForFunction(() => window.__musicOn() && window.__musicPlaying(),
+  null, { timeout: 15000 });
+log((await page.locator("#musicBtn").innerText()).includes("Música") &&
+    await page.locator("#musicBtn").getAttribute("aria-pressed") === "true",
+  "música: el botón la activa y suena");
+await page.click("#musicBtn");
+await page.waitForFunction(() => !window.__musicOn() && !window.__musicPlaying(),
+  null, { timeout: 10000 });
+log(true, "música: el botón la silencia");
 // tocar una cajita de muestra abre su regalo de ejemplo
 await tapGiftBox(page, 0); // Papá
 await page.waitForSelector("#sampleBox .letter", { timeout: 10000 });
@@ -633,6 +649,16 @@ await page.waitForSelector("#styleSection.open", { timeout: 5000 });
 log(await page.locator("#designBgChips button").count() === 5 &&
     await page.locator("#ownerPhotoBtn").isVisible(),
   "Diseño: fila compacta de fondos y foto del dueño");
+log(await page.locator("[data-bg-scroll]").count() === 2 &&
+    await page.locator('[data-bg-scroll="1"]').isVisible() &&
+    (await page.locator('#designBgChips [data-bg="foto"]').innerText()).includes("Subir foto"),
+  "fondos con flechas a los lados y la opción se llama «Subir foto»");
+const bgScroll0 = await page.evaluate(() =>
+  document.querySelector("#designBgChips").scrollLeft);
+await page.click('[data-bg-scroll="1"]');
+await page.waitForTimeout(600);
+log(await page.evaluate(() => document.querySelector("#designBgChips").scrollLeft) > bgScroll0,
+  "flecha › desplaza la fila de fondos hacia «Subir foto»");
 await pickBg(page, "belen");
 await page.waitForFunction(() => window.__previewBackground() === "belen" &&
   window.__background() === "belen", null, { timeout: 10000 });
@@ -661,6 +687,23 @@ await page.click("#previewKeep");
 await page.waitForFunction(() => window.__savedBackground() === "foto", null, { timeout: 10000 });
 await page.waitForTimeout(800);
 log(true, "foto propia subida como fondo y guardada");
+// cambiar la foto de fondo por otra: no queda bloqueado con la primera
+const bgPhotoLen0 = await page.evaluate(() => window.__backgroundPhotoLen());
+const [bgChooser] = await Promise.all([
+  page.waitForEvent("filechooser", { timeout: 10000 }),
+  page.locator('#designBgChips [data-bg="foto"]').evaluate(c =>
+    c.scrollIntoView({ inline: "center", block: "nearest" })).then(() =>
+    page.click('#designBgChips [data-bg="foto"]')),
+]);
+await bgChooser.setFiles("/tmp/arbol-fondo-casa.png");
+await page.waitForFunction(() => window.__previewBackground() === "foto" &&
+  window.__backgroundPhotoLen() > 0, null, { timeout: 15000 });
+await page.click("#previewKeep");
+await page.waitForFunction(() => window.__savedBackground() === "foto" &&
+  window.__previewBackground() === null, null, { timeout: 10000 });
+await page.waitForTimeout(600);
+log(await page.evaluate(() => window.__backgroundPhotoLen()) !== bgPhotoLen0,
+  "fondo foto cambiado por otra foto distinta y guardado");
 // cuadro con foto del dueño: poner, recargar, quitar con vuelta atrás y quitar de verdad
 await page.setInputFiles("#ownerPhotoInput", new URL("../og.png", import.meta.url).pathname);
 await page.waitForFunction(() => window.__ownerPhoto() === true, null, { timeout: 15000 });
@@ -745,25 +788,30 @@ await page.waitForTimeout(700);
 await page.screenshot({ path: "/tmp/arbol-camara.png" });
 log(await page.evaluate(() => window.__labelCount()) === 3,
   "en modo foto las 3 etiquetas se ven por defecto");
-// pausa: al entrar no gira solo
+// sin play: solo foto y vídeo, foto primero; quieto y gira arrastrando
+log(await page.locator("#photoPause").count() === 0,
+  "compartir: sin opción play, solo foto y vídeo");
+const photoBtnBox = await page.locator("#takePhoto").boundingBox();
+const videoBtnBox = await page.locator("#takeVideo").boundingBox();
+log(photoBtnBox.x < videoBtnBox.x, "compartir: primero el icono de foto, después vídeo");
 log(await page.evaluate(() => window.__photoPaused()) === true,
-  "en modo foto el árbol entra en pausa, quieto para encuadrar");
+  "en modo foto el árbol entra quieto para encuadrar");
 const rotP0 = await page.evaluate(() => window.__treeRot());
 await page.waitForTimeout(900);
 const rotP1 = await page.evaluate(() => window.__treeRot());
 log(Math.abs(rotP1 - rotP0) < 0.001,
-  "en pausa el árbol no cambia de posición (" + rotP0.toFixed(3) + " -> " + rotP1.toFixed(3) + ")");
-// play: gira; pausa otra vez: se queda
-await page.click("#photoPause");
-await page.waitForTimeout(2000);
+  "en foto el árbol no gira solo (" + rotP0.toFixed(3) + " -> " + rotP1.toFixed(3) + ")");
+const ptb = await page.locator("#tree3d").boundingBox();
+await page.mouse.move(ptb.x + ptb.width / 2, ptb.y + ptb.height / 2);
+await page.mouse.down();
+await page.mouse.move(ptb.x + ptb.width / 2 + 120, ptb.y + ptb.height / 2, { steps: 12 });
+await page.mouse.up();
+await page.waitForTimeout(600);
 const rotP2 = await page.evaluate(() => window.__treeRot());
-log(Math.abs(rotP2 - rotP1) > 0.05, "con play el árbol gira en modo foto");
-await page.click("#photoPause");
-await page.waitForTimeout(300);
-const rotP3 = await page.evaluate(() => window.__treeRot());
-await page.waitForTimeout(800);
-log(Math.abs(await page.evaluate(() => window.__treeRot()) - rotP3) < 0.001,
-  "al pausar otra vez se queda quieto donde estaba");
+log(Math.abs(rotP2 - rotP1) > 0.5, "en foto el árbol gira arrastrando a los lados");
+await page.waitForTimeout(900);
+log(Math.abs(await page.evaluate(() => window.__treeRot()) - rotP2) < 0.001,
+  "al soltar se queda quieto donde lo dejaste, sin inercia");
 // ocultar nombres SELECTIVO: solo Persona Prueba, los demás se ven
 log(await page.locator("#photoBar .nameChip").count() === 3 &&
     await page.locator("#photoBar .nameChip:disabled").count() === 1,
@@ -854,6 +902,14 @@ log(videoInfo && videoInfo.duration === 20000 && videoInfo.turns === 2 &&
     videoWall >= 19 && videoDur >= 18,
   "vídeo de ~20 s y 2 giros: archivo " + videoDur.toFixed(1) +
   " s, grabación " + videoWall.toFixed(1) + " s");
+let videoStreams = "";
+try {
+  videoStreams = execSync(
+    `ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 "${videoPath}"`).toString();
+} catch {}
+log(videoInfo && videoInfo.hasAudio && videoStreams.includes("audio"),
+  "vídeo con la música de fondo dentro (pistas: " +
+  videoStreams.trim().replace(/\n/g, " + ") + ")");
 log(await page.evaluate(() => window.__labelCount() === 3),
   "tras el vídeo, las etiquetas vuelven a tu árbol");
 // navbar cierra también el modo foto: nada queda abierto por detrás
@@ -897,6 +953,16 @@ log(deskTree2.width >= 1400 && deskTree2.height >= 880 && deskSheet.height < 320
   ", barra " + Math.round(deskSheet.height) + "px)");
 log(await pd.locator("#stylePrev").isVisible() && await pd.locator("#styleNext").isVisible(),
   "escritorio: flechas laterales del slider de diseños visibles");
+log(await pd.locator('[data-bg-scroll="-1"]').isVisible() &&
+    await pd.locator('[data-bg-scroll="1"]').isVisible(),
+  "escritorio: flechas a los lados de la fila de fondos visibles");
+for (let i = 0; i < 4; i++) { await pd.click('[data-bg-scroll="1"]'); await pd.waitForTimeout(450); }
+const subirBox = await pd.locator('#designBgChips [data-bg="foto"]').boundingBox();
+const sheetBox2 = await pd.locator("#styleSection").boundingBox();
+log(subirBox && subirBox.x >= sheetBox2.x && subirBox.x + subirBox.width <= sheetBox2.x + sheetBox2.width + 2 &&
+    (await pd.locator('#designBgChips [data-bg="foto"]').innerText()).includes("Subir foto"),
+  "escritorio: con las flechas se llega a «Subir foto» dentro de la hoja");
+await pd.screenshot({ path: "/tmp/arbol-escritorio-fondos.png" });
 const deskSaved = await pd.evaluate(() => window.__savedStyle());
 await pd.click("#styleNext");
 await pd.waitForFunction(sv => window.__previewStyle() &&
