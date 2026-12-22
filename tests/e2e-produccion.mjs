@@ -75,6 +75,8 @@ log((await page.locator("#title").innerText()) === "Mi Árbol de Navidad",
 const homeText = await page.locator("body").innerText();
 log(!homeText.includes("ENGEL") && !homeText.includes("Engel"),
   "landing sin Engel en ningún sitio visible");
+log(await page.locator("#createBgChips button").count() === 5,
+  "al crear se puede elegir fondo: minimalista, casa, montaña, Belén o mi foto");
 log(await page.locator("#colors").count() === 0 &&
     await page.locator("#styleGallery").count() === 0 &&
     await page.locator('a[href*="regalo=ejemplo"]').count() === 0,
@@ -111,6 +113,11 @@ log(Math.abs(rot1 - rot0) > 0.8, "el árbol 3D gira al arrastrar (" + rot0.toFix
 await page.waitForTimeout(600);
 await page.screenshot({ path: "/tmp/arbol-home.png" });
 await page.fill("#name", "Prueba");
+await page.click('#createBgChips [data-bg="montana"]');
+await page.waitForFunction(() => window.__background() === "montana");
+await page.waitForTimeout(500);
+await page.screenshot({ path: "/tmp/arbol-fondo-montana.png" });
+log(true, "fondo montaña nevada previsualizado en la landing al crear");
 await page.click("#create");
 await page.waitForSelector("#ownerNav", { timeout: 15000 });
 log(page.url().includes("llave="), "árbol creado con enlace secreto de dueño");
@@ -124,6 +131,8 @@ log(await page.locator("#navHome").isVisible() && await page.locator("#navKey").
 await page.click("#keyClose");
 log((await page.locator("#title").innerText()) === "El árbol de Prueba",
   "el árbol de cada usuario conserva su nombre");
+log(await page.evaluate(() => window.__savedBackground()) === "montana",
+  "el fondo elegido al crear queda guardado en el árbol");
 log(await page.locator(".modal").count() === 0 &&
     !(await page.locator("#giftSection").isVisible()) &&
     !(await page.locator("#styleSection").isVisible()) &&
@@ -217,9 +226,16 @@ await page.click("#anotherGift");
 await page.waitForSelector("#formCard", { timeout: 10000 });
 await page.fill("#to", "Otra Persona");
 await page.fill("#thanks", "Secreto ajeno que no debe verse.");
+await page.click("label.toggleRow"); // 🙈 Ocultar su nombre en el árbol
+log(await page.locator("#hideName").isChecked(),
+  "interruptor de ocultar su nombre activado al crear el regalo");
 await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
-log(true, "segundo regalo creado para Otra Persona");
+const hiddenGiftUrl = (await page.locator("#justSaved .linkbox").innerText()).trim();
+const ownerNames = await page.evaluate(() => window.__giftNames());
+log(ownerNames.includes("Para ti") && !ownerNames.includes("Otra Persona") &&
+    (await page.locator("#justSavedCard").innerText()).includes("nombre oculto"),
+  "caja con nombre oculto dice «Para ti» en el árbol del dueño: " + ownerNames.join(", "));
 
 // sección compartir desde el navbar: imagen vs enlace del árbol vs enlace de regalo
 await page.click("#navShare");
@@ -246,7 +262,8 @@ for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
   await p2.waitForTimeout(2500);
 }
 const giftNames2 = await p2.evaluate(() => window.__giftNames());
-log(giftNames2.includes("Persona Prueba") && giftNames2.includes("Otra Persona") &&
+log(giftNames2.includes("Persona Prueba") && giftNames2.includes("Para ti") &&
+    !giftNames2.includes("Otra Persona") &&
     (await p2.locator("body").innerText()).includes("Busca tu nombre y toca tu caja"),
   "el enlace de regalo llega al árbol con todas las cajitas: " + giftNames2.join(", "));
 log(await p2.locator(".letter").count() === 0,
@@ -254,10 +271,11 @@ log(await p2.locator(".letter").count() === 0,
 // tocar la caja ajena no abre nada ni revela su carta
 await tapGiftBox(p2, 1); // Otra Persona
 const statusOther = await p2.locator("#tapStatus").innerText();
-log(statusOther.includes("Ese regalo es para Otra Persona") &&
+log(statusOther.includes("Ese regalo es para Para ti") &&
     await p2.locator(".letter").count() === 0 &&
-    !(await p2.locator("body").innerText()).includes("Secreto ajeno"),
-  "la caja ajena no se abre desde mi enlace ni revela su contenido");
+    !(await p2.locator("body").innerText()).includes("Secreto ajeno") &&
+    !(await p2.locator("body").innerText()).includes("Otra Persona"),
+  "la caja ajena con nombre oculto no revela ni su nombre ni su contenido");
 await p2.screenshot({ path: "/tmp/arbol-busca-tu-caja.png" });
 // tocar la mía sí abre mi carta
 await tapGiftBox(p2, 0); // Persona Prueba
@@ -281,7 +299,9 @@ log(await p2.locator("#ownerNav").count() === 0, "carta de regalo sin navbar de 
 // árbol público en sesión limpia: nombres sí, cartas no
 await p2.goto(toLocal(publicUrl), { waitUntil: "networkidle" });
 const pubText = await p2.locator("body").innerText();
-log(pubText.includes("Persona Prueba") && pubText.includes("Busca tu nombre"), "árbol público muestra los nombres");
+log(pubText.includes("Persona Prueba") && pubText.includes("Para ti") &&
+    !pubText.includes("Otra Persona") && pubText.includes("Busca tu nombre"),
+  "árbol público muestra nombres visibles y «Para ti» en el oculto");
 log(!pubText.includes("Gracias por este año") && !pubText.includes("anécdota de prueba"), "árbol público NO muestra cartas");
 await tapGiftBox(p2, 0);
 log((await p2.locator("#tapStatus").innerText()).includes("Ese regalo es para Persona Prueba") &&
@@ -292,6 +312,22 @@ log(await p2.locator("#ownerNav").count() === 0 &&
     await p2.getByText("Crea tu propio árbol con tus propios regalos").isVisible(),
   "vista pública sin navbar y con crear tu propio árbol visible");
 await p2.screenshot({ path: "/tmp/arbol-publico.png" });
+
+// el enlace propio del regalo con nombre oculto sí abre su carta
+for (let i = 0; i < 6; i++) {
+  await p2.goto(toLocal(hiddenGiftUrl), { waitUntil: "networkidle" });
+  if (await p2.locator("#tapStatus").count()) break;
+  await p2.waitForTimeout(2500);
+}
+const hiddenNames = await p2.evaluate(() => window.__giftNames());
+log(hiddenNames.includes("Para ti") && !hiddenNames.includes("Otra Persona") &&
+    (await p2.locator("body").innerText()).includes("etiqueta"),
+  "con su enlace, la caja oculta se reconoce por el halo y su etiqueta «Para ti»");
+await tapGiftBox(p2, 1); // la suya, con halo
+await p2.waitForSelector(".letter", { timeout: 10000 });
+log((await p2.locator(".letter").innerText()).includes("Secreto ajeno"),
+  "su enlace abre la carta del regalo con nombre oculto");
+await p2.screenshot({ path: "/tmp/arbol-nombre-oculto.png" });
 
 // ejemplo
 await p2.goto(LOCAL + "/?regalo=ejemplo", { waitUntil: "networkidle" });
@@ -315,9 +351,13 @@ log((await p2.locator("#title").innerText()) === "Mi Árbol de Navidad" &&
 await page.bringToFront();
 await page.click("#navGifts");
 await page.waitForSelector('[data-act="edit"]', { timeout: 5000 });
+log((await page.locator("#giftList").innerText()).includes("NOMBRE OCULTO") &&
+    (await page.locator("#giftList").innerText()).includes("Otra Persona"),
+  "en la lista del dueño sí se ve el nombre, marcado como oculto");
 await page.click('[data-act="edit"]');
 await page.waitForSelector("#formCard", { timeout: 10000 });
 log(!(await page.locator("#treeWrap").isVisible()) &&
+    !(await page.locator("#hideName").isChecked()) &&
     (await page.locator("#thanks").inputValue()) === "Gracias por este año." &&
     (await page.locator("#saveGift").innerText()).includes("Guardar cambios"),
   "editar también abre su página exclusiva con los datos cargados");
@@ -505,6 +545,74 @@ log(await page.locator(".owner-sheet.open").count() === 0 &&
     await page.locator("#justSavedCard").count() === 0 &&
     await page.locator("#treeWrap").isVisible(),
   "Inicio cierra ventanas y deja la vista limpia del árbol");
+// fondos en Diseño: previa sin guardar, confirmar, foto propia y cuadro
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+log(await page.locator("#designBgChips button").count() === 5 &&
+    await page.locator("#ownerPhotoBtn").isVisible(),
+  "Diseño: fila compacta de fondos y foto del dueño");
+await page.locator('#designBgChips [data-bg="belen"]').evaluate(c =>
+  c.scrollIntoView({ inline: "center", block: "nearest" }));
+await page.click('#designBgChips [data-bg="belen"]');
+await page.waitForFunction(() => window.__previewBackground() === "belen" &&
+  window.__background() === "belen", null, { timeout: 10000 });
+await page.waitForTimeout(500);
+await page.screenshot({ path: "/tmp/arbol-fondo-belen.png" });
+await page.click("#navHome"); // salir sin confirmar
+await page.waitForTimeout(500);
+log(await page.evaluate(() => window.__previewBackground()) === null &&
+    await page.evaluate(() => window.__background()) === "montana" &&
+    await page.evaluate(() => window.__savedBackground()) === "montana",
+  "previsualizar fondo Belén y salir restaura el fondo real, sin persistir");
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+await page.locator('#designBgChips [data-bg="casa"]').evaluate(c =>
+  c.scrollIntoView({ inline: "center", block: "nearest" }));
+await page.click('#designBgChips [data-bg="casa"]');
+await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
+await page.click("#previewKeep");
+await page.waitForFunction(() => window.__savedBackground() === "casa" &&
+  window.__previewBackground() === null, null, { timeout: 10000 });
+await page.waitForTimeout(600);
+await page.screenshot({ path: "/tmp/arbol-fondo-casa.png" });
+log(true, "fondo rincón de casa confirmado con ✓ y guardado");
+// foto propia de fondo (reducida en el móvil)
+await page.setInputFiles("#bgPhotoInput", new URL("../og.png", import.meta.url).pathname);
+await page.waitForFunction(() => window.__previewBackground() === "foto", null, { timeout: 15000 });
+await page.click("#previewKeep");
+await page.waitForFunction(() => window.__savedBackground() === "foto", null, { timeout: 10000 });
+await page.waitForTimeout(800);
+log(true, "foto propia subida como fondo y guardada");
+// cuadro con foto del dueño: poner, recargar, quitar con vuelta atrás y quitar de verdad
+await page.setInputFiles("#ownerPhotoInput", new URL("../og.png", import.meta.url).pathname);
+await page.waitForFunction(() => window.__ownerPhoto() === true, null, { timeout: 15000 });
+await page.click("#previewKeep");
+await page.waitForTimeout(800);
+await page.screenshot({ path: "/tmp/arbol-cuadro-dueno.png" });
+log(await page.locator("#ownerPhotoX").isVisible(),
+  "cuadro con foto del dueño puesto y botón de quitar visible");
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForSelector("#ownerNav", { timeout: 15000 });
+log(await page.evaluate(() => window.__savedBackground()) === "foto" &&
+    await page.evaluate(() => window.__ownerPhoto()) === true,
+  "fondo foto y cuadro del dueño persisten tras recargar");
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+await page.click("#ownerPhotoX");
+await page.waitForFunction(() => window.__ownerPhoto() === false, null, { timeout: 10000 });
+await page.click("#previewBack");
+await page.waitForTimeout(500);
+log(await page.evaluate(() => window.__ownerPhoto()) === true,
+  "quitar la foto en previa y volver atrás la restaura sin guardar");
+await page.click("#ownerPhotoX");
+await page.waitForSelector("#previewActions #previewKeep", { timeout: 10000 });
+await page.click("#previewKeep");
+await page.waitForTimeout(700);
+log(await page.evaluate(() => window.__ownerPhoto()) === false,
+  "quitar la foto del cuadro confirmado y guardado");
+await page.click("#navHome");
+await page.waitForTimeout(400);
+
 // dejar el básico puesto para la foto (KV puede propagar con retraso)
 await page.click("#navStyle");
 await page.waitForSelector("#styleSection.open", { timeout: 5000 });
@@ -529,11 +637,22 @@ log(photoTree.height >= 800 && photoBarBox.height < 96,
 await page.locator("#photoZoom").evaluate(e => { e.value = 115; e.dispatchEvent(new Event("input")); });
 await page.waitForTimeout(700);
 await page.screenshot({ path: "/tmp/arbol-camara.png" });
+log(await page.evaluate(() => window.__labelCount()) > 0,
+  "en modo foto las etiquetas se ven por defecto");
+await page.click("#togglePhotoNames");
+await page.waitForFunction(() => window.__photoHideNames() === true &&
+  window.__labelCount() === 0, null, { timeout: 10000 });
+log(await page.locator('#togglePhotoNames[aria-pressed="true"]').count() === 1,
+  "interruptor 🙈 oculta todas las etiquetas solo para la foto");
+await page.screenshot({ path: "/tmp/arbol-camara-sin-nombres.png" });
 const [download] = await Promise.all([
   page.waitForEvent("download", { timeout: 15000 }),
   page.click("#takePhoto"),
 ]);
 log(await page.evaluate(() => !window.__photoMode()), "modo cámara cerrado tras la foto");
+log(await page.evaluate(() => window.__photoHideNames() === false &&
+    window.__labelCount() > 0),
+  "tras la foto, las etiquetas vuelven a tu árbol (solo afectó a la captura)");
 const dlPath = "/tmp/tarjeta-arbol.png";
 await download.saveAs(dlPath);
 log(fs.statSync(dlPath).size > 50000, "foto vertical del árbol real generada (" + fs.statSync(dlPath).size + " bytes)");

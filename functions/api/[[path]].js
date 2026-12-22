@@ -23,6 +23,20 @@ const OBJECTS = ["taza","llave","brujula","faro","semilla","ancla","globo","para
   "corazon","estrella","casa","libro","guitarra","bici","sol","luna","puente","escudo",
   "vela","cohete","tren","bola","campana","reno"]; // los 4 últimos: legado
 const STYLES = ["clasico","neon","cristal","lujo","nordico","pastel","arcilla","pixel"];
+const BACKGROUNDS = ["minimal","casa","montana","belen","foto"];
+// Foto subida (fondo propio o cuadro del dueño): ya reducida en el móvil.
+function cleanPhoto(v) {
+  if (typeof v !== "string") return undefined; // no tocar
+  if (!v) return ""; // quitar
+  return v.startsWith("data:image/") && v.length <= MAX_PHOTO ? v : null; // null = inválida
+}
+function lookOf(tree) {
+  return {
+    background: BACKGROUNDS.includes(tree.background) ? tree.background : "minimal",
+    backgroundPhoto: tree.backgroundPhoto || "",
+    ownerPhoto: tree.ownerPhoto || "",
+  };
+}
 
 async function getTree(env, id) {
   if (!id) return null;
@@ -36,6 +50,7 @@ function publicGift(g) {
   return {
     token: g.token, to: g.to, thanks: g.thanks, anecdote: g.anecdote,
     hope: g.hope, object: g.object, photo: g.photo || "", example: !!g.example,
+    hideName: !!g.hideName,
   };
 }
 function giftFromBody(body, prev) {
@@ -50,6 +65,7 @@ function giftFromBody(body, prev) {
     object: OBJECTS.includes(body.object) ? body.object : "corazon",
     photo,
     example: !!body.example,
+    hideName: !!body.hideName,
   };
 }
 
@@ -64,14 +80,22 @@ export async function onRequest(context) {
       const body = await request.json().catch(() => ({}));
       const name = clean(body.name, 40);
       if (!name) return json({ error: "Pon tu nombre para crear tu árbol." }, 400);
+      const bgPhoto = cleanPhoto(body.backgroundPhoto);
+      const ownPhoto = cleanPhoto(body.ownerPhoto);
+      if (bgPhoto === null || ownPhoto === null)
+        return json({ error: "La foto es demasiado grande. Prueba con otra." }, 400);
       const tree = {
         id: token(9), owner: token(24), name,
         color: COLORS.includes(body.color) ? body.color : "dorado",
         style: STYLES.includes(body.style) ? body.style : "clasico",
+        background: BACKGROUNDS.includes(body.background) ? body.background : "minimal",
+        backgroundPhoto: bgPhoto || "", ownerPhoto: ownPhoto || "",
         ownedStyles: ["clasico"], gifts: [], created: Date.now(),
       };
+      if (tree.background === "foto" && !tree.backgroundPhoto) tree.background = "minimal";
       await saveTree(env, tree);
-      return json({ treeId: tree.id, owner: tree.owner, name: tree.name, color: tree.color, style: tree.style });
+      return json({ treeId: tree.id, owner: tree.owner, name: tree.name, color: tree.color,
+        style: tree.style, ...lookOf(tree) });
     }
     if (route === "tree" && method === "GET") {
       const tree = await getTree(env, url.searchParams.get("id"));
@@ -81,12 +105,16 @@ export async function onRequest(context) {
         // Vista pública del árbol (?arbol=<id> sin llave): solo nombres en
         // las cajitas. Sin tokens, sin cartas y sin fotos: cada caja se
         // abre únicamente con su enlace de regalo específico.
-        return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico", public: true,
-          gifts: tree.gifts.map((g) => ({ to: g.to, object: g.object, example: !!g.example })) });
+        // Nombre oculto: en público la caja solo dice «Para ti».
+        return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico",
+          ...lookOf(tree), public: true,
+          gifts: tree.gifts.map((g) => ({ to: g.hideName ? "Para ti" : g.to, object: g.object,
+            example: !!g.example, hideName: !!g.hideName })) });
       }
       if (owner !== tree.owner)
         return json({ error: "Este enlace no es el de dueño de ese árbol." }, 403);
       return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico",
+        ...lookOf(tree),
         ownedStyles: [...new Set(["clasico", ...(tree.ownedStyles || []), tree.style || "clasico"])],
         gifts: tree.gifts.map(publicGift) });
     }
@@ -98,6 +126,14 @@ export async function onRequest(context) {
         return json({ error: "Este enlace no es el de dueño de ese árbol." }, 403);
       if (STYLES.includes(body.style)) tree.style = body.style;
       if (COLORS.includes(body.color)) tree.color = body.color;
+      if (BACKGROUNDS.includes(body.background)) tree.background = body.background;
+      const bgPhoto = cleanPhoto(body.backgroundPhoto);
+      const ownPhoto = cleanPhoto(body.ownerPhoto);
+      if (bgPhoto === null || ownPhoto === null)
+        return json({ error: "La foto es demasiado grande. Prueba con otra." }, 400);
+      if (bgPhoto !== undefined) tree.backgroundPhoto = bgPhoto;
+      if (ownPhoto !== undefined) tree.ownerPhoto = ownPhoto;
+      if (tree.background === "foto" && !tree.backgroundPhoto) tree.background = "minimal";
       // Estilos comprados (pago simulado): persistentes en el árbol, se
       // activan directo sin volver a pasar por caja.
       const owned = new Set(["clasico", ...(tree.ownedStyles || []), tree.style || "clasico"]);
@@ -105,12 +141,14 @@ export async function onRequest(context) {
         for (const id of body.ownedStyles) if (STYLES.includes(id)) owned.add(id);
       tree.ownedStyles = [...owned];
       await saveTree(env, tree);
-      return json({ ok: true, style: tree.style || "clasico", color: tree.color, ownedStyles: tree.ownedStyles });
+      return json({ ok: true, style: tree.style || "clasico", color: tree.color,
+        ...lookOf(tree), ownedStyles: tree.ownedStyles });
     }
     if (route === "gift" && method === "GET") {
       const t = url.searchParams.get("token") || "";
       if (t === "ejemplo") {
         return json({ from: "quien te quiere", color: "dorado", style: "clasico",
+          background: "minimal", backgroundPhoto: "", ownerPhoto: "",
           names: ["Papá", "Mamá", "Hermana", "Hermano", "Tía", "Abuela"], index: 1, gift: {
           token: "ejemplo", to: "Mamá", example: true, object: "faro", photo: "",
           thanks: "💛 Gracias por haber estado este año conmigo, un año más en la vida. Tu compañía hizo los días difíciles más ligeros y los buenos, todavía mejores.",
@@ -124,10 +162,12 @@ export async function onRequest(context) {
       const tree = await getTree(env, ref.treeId);
       const gift = tree?.gifts.find((g) => g.token === t);
       if (!tree || !gift) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
-      // Solo nombres de las cajitas (ya públicos en el árbol) y cuál es la
-      // tuya: sin tokens ni contenido de las demás cartas.
+      // Solo etiquetas de las cajitas y cuál es la tuya: sin tokens ni
+      // contenido de las demás cartas. Nombre oculto = «Para ti» también
+      // aquí: nadie sabe a quién se regaló mirando el árbol.
       return json({ from: tree.name, color: tree.color, style: tree.style || "clasico",
-        names: tree.gifts.map((x) => x.to),
+        ...lookOf(tree),
+        names: tree.gifts.map((x) => x.hideName ? "Para ti" : x.to),
         index: tree.gifts.findIndex((x) => x.token === t),
         gift: publicGift(gift) });
     }

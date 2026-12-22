@@ -66,6 +66,43 @@ body.style-sheet-open #justSaved,body.photo-open #justSaved{display:none}
 .designTop .colors button{padding:0}
 .designTop .colors .dot{width:30px;height:30px;border-width:2px}
 .designTop .sheetClose{width:32px;height:32px;flex:none}
+/* Fondos y foto del dueño: fila compacta de iconos en Diseño */
+.designRow{display:flex;align-items:center;gap:6px;margin-top:6px}
+.designRow .designIco{font-size:1rem;flex:none}
+.bgChips{display:flex;gap:5px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.bgChips::-webkit-scrollbar{display:none}
+.bgChips button{flex:none;display:flex;align-items:center;gap:4px;padding:5px 9px;
+  border-radius:999px;border:1.5px solid var(--line);background:#ffffff10;color:var(--ink);
+  font-family:inherit;font-size:.72rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.bgChips button[aria-pressed=true]{border-color:var(--gold);background:#e8b64c2e;color:var(--gold2)}
+.bgChips button.previewing{border-style:dashed}
+.ownerPhotoBtn{flex:none;display:flex;align-items:center;gap:5px;padding:4px 9px 4px 4px;
+  border-radius:999px;border:1.5px solid var(--line);background:#ffffff10;color:var(--ink);
+  font-family:inherit;font-size:.72rem;font-weight:700;cursor:pointer}
+.ownerPhotoBtn img{width:24px;height:24px;border-radius:50%;object-fit:cover;border:1.5px solid var(--gold)}
+.ownerPhotoBtn .phIco{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;background:#e8b64c2e;font-size:.85rem}
+.ownerPhotoBtn.previewing{border-style:dashed;border-color:var(--gold)}
+.ownerPhotoX{flex:none;width:26px;height:26px;border-radius:50%;cursor:pointer;
+  border:1px solid #ef476f66;background:#ffffff10;color:#ffb3c6;font-size:.8rem}
+/* Fondos al crear el árbol: chips compactos en la tarjeta de la landing */
+.createBg{margin-top:14px;text-align:left}
+.createBg .bgChips{flex-wrap:wrap;overflow:visible;margin-top:7px}
+.createBg .bgChips button{padding:7px 12px;font-size:.82rem}
+/* Interruptor de ocultar nombre en el editor de regalo */
+.toggleRow{display:flex;align-items:center;gap:12px;margin-top:18px;padding:13px 14px;
+  border:1px solid var(--line);border-radius:16px;background:#ffffff08;cursor:pointer}
+.toggleRow input{position:absolute;opacity:0;pointer-events:none}
+.toggleRow .txt{flex:1}
+.toggleRow .txt strong{display:block;font-size:.98rem}
+.toggleRow .txt span{color:var(--muted);font-size:.86rem;line-height:1.4;display:block;margin-top:2px}
+.toggleRow .sw{flex:none;width:52px;height:30px;border-radius:999px;background:#ffffff22;
+  border:1px solid var(--line);position:relative;transition:background .18s}
+.toggleRow .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;
+  border-radius:50%;background:#fff7e8;transition:left .18s}
+.toggleRow input:checked+.txt+.sw{background:var(--gold)}
+.toggleRow input:checked+.txt+.sw::after{left:25px;background:#4a2f00}
+.toggleRow input:focus-visible+.txt+.sw{outline:3px solid var(--gold);outline-offset:2px}
 #styleSection .styles{margin:4px -12px 0;padding:4px 12px 6px;gap:8px}
 #styleSection .style-card{flex-basis:96px;border-radius:12px}
 #styleSection .style-card img{height:44px}
@@ -230,8 +267,9 @@ textarea{min-height:84px;resize:vertical}
 #takePhoto{flex:none;width:54px;height:54px;border-radius:50%;border:0;cursor:pointer;
   font-size:1.45rem;background:linear-gradient(180deg,var(--gold2),var(--gold));
   box-shadow:0 8px 20px #e8b64c55}
-#cancelPhoto{flex:none;width:42px;height:42px;border-radius:50%;cursor:pointer;
+#cancelPhoto,.photoIconBtn{flex:none;width:42px;height:42px;border-radius:50%;cursor:pointer;
   border:1px solid var(--line);background:#ffffff14;color:var(--ink);font-size:1rem}
+.photoIconBtn[aria-pressed=true]{background:var(--gold);color:#4a2f00;border-color:var(--gold2)}
 /* Vista previa: solo el borde punteado de su miniatura, nada que
    ocupe espacio ni desplace el árbol */
 .style-card.previewing{border-style:dashed}
@@ -435,7 +473,20 @@ const STYLES={
     tree:["#1faa59","#178a47","#27c46a"],trunk:"#8a5a2b",ground:"#dff5ff",star:"#ffd166",
     boxes:["#e63946","#f4d58a","#2a9d8f","#4361ee","#f72585"],snow:true},
 };
+/* Fondos elegibles: escenas low-poly ligeras (sin imágenes pesadas) o
+   foto propia reducida. El árbol sigue siendo el protagonista. */
+const BACKGROUNDS={
+  minimal:{n:"Minimalista",e:"✨"},
+  casa:{n:"Rincón de casa",e:"🏠"},
+  montana:{n:"Montaña nevada",e:"🏔️"},
+  belen:{n:"Desierto de Belén",e:"🌴"},
+  foto:{n:"Mi foto",e:"🖼️"},
+};
 let curStyle="clasico",curColor="dorado",giftNames=[];
+let curBackground="minimal",savedBackground="minimal",previewBackground=null;
+let curBackgroundPhoto="",savedBackgroundPhoto="";
+let curOwnerPhoto="",savedOwnerPhoto="",previewOwnerPhoto=false;
+let photoHideNames=false,labelCount=0;
 const S=()=>STYLES[curStyle]||STYLES.clasico;
 function applyStyleVars(){
   const s=S(),r=document.documentElement.style;
@@ -460,6 +511,12 @@ window.__previewStyle=()=>previewStyle;
 window.__curStyle=()=>curStyle;
 window.__savedStyle=()=>savedStyle;
 window.__giftNames=()=>giftNames.slice();
+window.__background=()=>curBackground;
+window.__savedBackground=()=>savedBackground;
+window.__previewBackground=()=>previewBackground;
+window.__ownerPhoto=()=>!!curOwnerPhoto;
+window.__photoHideNames=()=>photoHideNames;
+window.__labelCount=()=>labelCount;
 window.__giftAngles=()=>giftAngles.slice();
 /* Posición en pantalla de una cajita (para pruebas y accesibilidad) */
 window.__giftTapPos=i=>{
@@ -595,9 +652,185 @@ function giftBox(color,name){
   if(name){const tag=tagSprite(name);tag.position.set(0,1.18,0);g.add(tag);}
   return g;
 }
+/* ---------- Fondos de escena + cuadro del dueño ----------
+   Siluetas low-poly detrás del árbol (grupo fijo en la escena: el árbol
+   gira, el fondo no). Ligero: primitivas y gradientes, sin imágenes. */
+let backdropGroup=null;
+const texCache=new Map();
+function photoTexture(data,aspect){
+  const key=data.length+":"+data.slice(0,64)+":"+aspect.toFixed(2);
+  if(texCache.has(key))return texCache.get(key);
+  const tex=new THREE.Texture();
+  tex.colorSpace=THREE.SRGBColorSpace;
+  const img=new Image();
+  img.onload=()=>{
+    tex.image=img;
+    const ia=img.width/img.height;
+    if(ia>aspect){tex.repeat.set(aspect/ia,1);tex.offset.set((1-aspect/ia)/2,0);}
+    else{tex.repeat.set(1,ia/aspect);tex.offset.set(0,(1-ia/aspect)/2);}
+    tex.needsUpdate=true;
+  };
+  img.src=data;
+  texCache.set(key,tex);
+  return tex;
+}
+function gradientPlane(w,h,top,bottom,z,y=4.1){
+  const c=document.createElement("canvas");c.width=16;c.height=256;
+  const x=c.getContext("2d"),g=x.createLinearGradient(0,0,0,256);
+  g.addColorStop(0,top);g.addColorStop(1,bottom);
+  x.fillStyle=g;x.fillRect(0,0,16,256);
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+    new THREE.MeshBasicMaterial({map:tex}));
+  m.position.set(0,y,z);return m;
+}
+const basic=c=>new THREE.MeshBasicMaterial({color:c});
+function bMesh(geo,material,x=0,y=0,z=0,rx=0,ry=0,rz=0){
+  const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);
+  m.rotation.set(rx,ry,rz);return m;
+}
+function buildBackdrop(){
+  if(!scene)return;
+  if(backdropGroup){
+    backdropGroup.traverse(o=>{o.geometry?.dispose?.();
+      if(o.material&&![...texCache.values()].includes(o.material.map))
+        o.material.map?.dispose?.();
+      o.material?.dispose?.();});
+    scene.remove(backdropGroup);backdropGroup=null;
+  }
+  const g=new THREE.Group();backdropGroup=g;scene.add(g);
+  const bg=curBackground;
+  if(bg==="foto"&&curBackgroundPhoto){
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(26,14.6),
+      new THREE.MeshBasicMaterial({map:photoTexture(curBackgroundPhoto,26/14.6)}));
+    plane.position.set(0,4.1,-8.6);g.add(plane);
+    const shade=new THREE.Mesh(new THREE.PlaneGeometry(26,14.6),
+      new THREE.MeshBasicMaterial({color:0x04101f,transparent:true,opacity:.22}));
+    shade.position.set(0,4.1,-8.5);g.add(shade);
+  }else if(bg==="casa"){
+    g.add(gradientPlane(26,14.6,"#4a2c1c","#2a1a12",-8.6));
+    // zócalo y suelo cálido
+    g.add(bMesh(new THREE.BoxGeometry(26,1.5,.15),basic("#3a2417"),0,.55,-8.45));
+    g.add(bMesh(new THREE.BoxGeometry(26,.14,.18),basic("#c9973f"),0,1.34,-8.42));
+    // ventana con noche y luna (derecha)
+    const win=new THREE.Group();win.position.set(4.15,4.7,-8.3);
+    win.add(bMesh(new THREE.BoxGeometry(2.5,3.3,.14),basic("#6e4a26")));
+    win.add(bMesh(new THREE.PlaneGeometry(2.15,2.95),basic("#0d2440"),0,0,.09));
+    win.add(bMesh(new THREE.CircleGeometry(.34,24),basic("#f7e7c3"),.55,.95,.12));
+    for(let i=0;i<16;i++)win.add(bMesh(new THREE.CircleGeometry(.035,8),basic("#fff3b0"),
+      -1+((i*37)%20)/10,-1.3+((i*53)%26)/10,.12));
+    win.add(bMesh(new THREE.BoxGeometry(.09,2.95,.06),basic("#6e4a26"),0,0,.13));
+    win.add(bMesh(new THREE.BoxGeometry(2.15,.09,.06),basic("#6e4a26"),0,0,.13));
+    win.add(bMesh(new THREE.BoxGeometry(2.8,.18,.4),basic("#7a5326"),0,-1.72,.1));
+    g.add(win);
+    // chimenea con fuego (derecha, bajo la ventana)
+    const fp=new THREE.Group();fp.position.set(4.15,1.05,-8.1);
+    fp.add(bMesh(new THREE.BoxGeometry(2.3,2.1,.5),basic("#7c3b2e")));
+    fp.add(bMesh(new THREE.BoxGeometry(1.25,1.25,.56),basic("#1c0f08"),0,-.28,.02));
+    fp.add(bMesh(new THREE.BoxGeometry(2.65,.22,.7),basic("#8a5a33"),0,1.16,.05));
+    for(const [fx,fs,fc] of [[-.28,.85,"#ff8c42"],[0,1.15,"#ffb703"],[.3,.75,"#ff6b35"]]){
+      const flame=bMesh(new THREE.ConeGeometry(.26*fs,.95*fs,8),
+        new THREE.MeshBasicMaterial({color:fc,transparent:true,opacity:.92}),
+        fx,-.45+fs*.28,.34);
+      fp.add(flame);
+    }
+    fp.add(bMesh(new THREE.CylinderGeometry(.11,.11,1.0,8),basic("#4a2c17"),0,-.82,.34,0,0,Math.PI/2));
+    for(const sx of[-.75,0,.75]){ // calcetines en la repisa
+      fp.add(bMesh(new THREE.BoxGeometry(.3,.62,.1),basic(sx?"#c0392b":"#1d6b3c"),sx,.72,.38));
+      fp.add(bMesh(new THREE.BoxGeometry(.42,.24,.1),basic(sx?"#c0392b":"#1d6b3c"),sx+.1,.42,.38));
+    }
+    g.add(fp);
+    // guirnalda de lucecitas cálidas arriba
+    for(let i=0;i<22;i++){
+      const x=-7.5+i*.72,y=7.55-Math.sin(i/21*Math.PI)*.55;
+      g.add(bMesh(new THREE.SphereGeometry(.075,8,8),
+        basic(["#ffd166","#ffb703","#ff8fab"][i%3]),x,y,-8.2));
+    }
+    // alfombra bajo el árbol
+    const rug=bMesh(new THREE.CircleGeometry(4.15,36),basic("#8a2f35"),0,-.28,-.4,-Math.PI/2);
+    rug.scale.y=.72;g.add(rug);
+  }else if(bg==="montana"){
+    g.add(gradientPlane(26,14.6,"#0a1f3d","#274b73",-8.6));
+    g.add(bMesh(new THREE.CircleGeometry(.62,28),basic("#f7e7c3"),5.4,7.3,-8.4));
+    for(let i=0;i<40;i++)g.add(bMesh(new THREE.CircleGeometry(.04,8),basic("#ffffff"),
+      -9+((i*61)%180)/10,4.6+((i*47)%42)/10,-8.45));
+    // montañas con nieve
+    for(const [mx,mh,mr,mc] of [[-6.4,6.4,3.6,"#33506e"],[-3.4,4.8,2.7,"#3d5d7d"],
+        [3.8,5.4,3.0,"#375774"],[6.8,7.0,3.9,"#2c4a68"],[.4,4.1,2.5,"#44688c"]]){
+      g.add(bMesh(new THREE.ConeGeometry(mr,mh,5),basic(mc),mx,mh/2-.3,-7.6));
+      g.add(bMesh(new THREE.ConeGeometry(mr*.38,mh*.38,5),basic("#f4f9ff"),
+        mx,mh-.3-mh*.19,-7.55));
+    }
+    // pinos silueta a los lados
+    for(const [px,ps] of [[-5.6,1.15],[-4.6,.85],[5.2,1.0],[6.1,.75]]){
+      const pine=new THREE.Group();pine.position.set(px,0,-5.4);pine.scale.setScalar(ps);
+      pine.add(bMesh(new THREE.CylinderGeometry(.09,.13,.7,7),basic("#3a2a1c"),0,.35,0));
+      for(let i=0;i<3;i++)
+        pine.add(bMesh(new THREE.ConeGeometry(1.05-i*.27,1.5,8),basic("#173d2a"),0,1.15+i*.78,0));
+      g.add(pine);
+    }
+  }else if(bg==="belen"){
+    g.add(gradientPlane(26,14.6,"#1d1b4b","#7a3b4f",-8.6));
+    // estrella grande con rayos
+    const star=new THREE.Group();star.position.set(4.3,7.15,-8.3);
+    star.add(bMesh(starGeo(.62,.24,.08),
+      new THREE.MeshBasicMaterial({color:"#ffe9a8"})));
+    for(let i=0;i<4;i++)
+      star.add(bMesh(new THREE.BoxGeometry(.07,2.5,.04),
+        new THREE.MeshBasicMaterial({color:"#ffd166",transparent:true,opacity:.5}),
+        0,0,-.05,0,0,i*Math.PI/4));
+    g.add(star);
+    for(let i=0;i<30;i++)g.add(bMesh(new THREE.CircleGeometry(.038,8),basic("#fff3b0"),
+      -9+((i*67)%180)/10,5+((i*41)%38)/10,-8.45));
+    // dunas
+    for(const [dx,dy,dr,dc] of [[-5.5,-.7,5.2,"#c98f4e"],[5.6,-.85,5.8,"#b97e3f"],
+        [0,-1.35,7.2,"#d9a85c"]]){
+      const dune=bMesh(new THREE.SphereGeometry(dr,24,14),basic(dc),dx,dy,-6.6);
+      dune.scale.y=.24;g.add(dune);
+    }
+    // casitas de Belén con ventanas encendidas
+    for(const [hx,hs] of [[-5.2,1],[-3.9,.8],[5.9,.9]]){
+      const house=new THREE.Group();house.position.set(hx,.55,-6.9);house.scale.setScalar(hs);
+      house.add(bMesh(new THREE.BoxGeometry(1.5,1.25,.7),basic("#8a6a4a"),0,.62,0));
+      house.add(bMesh(new THREE.CylinderGeometry(.78,.78,1.55,12,1,false,0,Math.PI),
+        basic("#6e5238"),0,1.25,0,0,0,Math.PI/2));
+      house.add(bMesh(new THREE.PlaneGeometry(.34,.44),basic("#ffd166"),-.32,.62,.37));
+      house.add(bMesh(new THREE.PlaneGeometry(.3,.62),basic("#4a2c17"),.34,.42,.37));
+      g.add(house);
+    }
+    // palmeras silueta
+    for(const [px,flip] of [[-6.3,1],[6.9,-1]]){
+      const palm=new THREE.Group();palm.position.set(px,0,-5.6);
+      for(let i=0;i<5;i++)
+        palm.add(bMesh(new THREE.CylinderGeometry(.11-.012*i,.13-.012*i,.85,7),
+          basic("#4a3520"),flip*i*i*.045,.42+i*.8,0,0,0,flip*-.09*i));
+      const topX=flip*.72,topY=4.35;
+      for(let i=0;i<7;i++){
+        const a=(i/7)*Math.PI*2;
+        const frond=bMesh(new THREE.ConeGeometry(.16,2.1,5),basic("#1e5c3a"),
+          topX+Math.cos(a)*.85,topY+.28-Math.abs(Math.sin(a))*.22,Math.sin(a)*.5,
+          Math.sin(a)*.9,0,Math.PI/2.35*Math.cos(a)*-1);
+        frond.scale.z=.35;palm.add(frond);
+      }
+      g.add(palm);
+    }
+  }
+  // Cuadro con la foto del dueño, opcional, en el fondo
+  if(curOwnerPhoto){
+    const frame=new THREE.Group();
+    frame.position.set(-3.55,4.65,-5.2);frame.rotation.y=.16;frame.rotation.z=-.025;
+    frame.add(bMesh(new THREE.BoxGeometry(1.72,2.12,.1),basic("#8a6a2a")));
+    frame.add(bMesh(new THREE.BoxGeometry(1.54,1.94,.12),basic("#f7e7c3"),0,0,.015));
+    const photo=new THREE.Mesh(new THREE.PlaneGeometry(1.34,1.74),
+      new THREE.MeshBasicMaterial({map:photoTexture(curOwnerPhoto,1.34/1.74)}));
+    photo.position.z=.085;frame.add(photo);
+    g.add(frame);
+  }
+}
 function buildTree(){
   if(!renderer)return;
   applyStyleVars();
+  buildBackdrop();
   while(world.children.length){
     const ch=world.children.pop();
     ch.traverse(o=>{o.geometry?.dispose?.();
@@ -670,13 +903,16 @@ function buildTree(){
   // cajitas con etiqueta de nombre, en anillo: gira y busca el tuyo
   const names=giftNames.slice(0,30);
   const shown=names.length?names:["Mamá","Carlos","Lucía","Sofía"];
-  giftAngles=[];giftMeshes=[];highlightHalo=null;
+  giftAngles=[];giftMeshes=[];highlightHalo=null;labelCount=0;
   shown.forEach((name,i)=>{
     const ring=i<12?0:1,idx=ring?i-12:i,count=ring?Math.min(shown.length-12,18):Math.min(shown.length,12);
     const a=(idx/Math.max(count,1))*Math.PI*2+(ring?.26:0);
     giftAngles[i]=a;
     const r=ring?3.05:2.62;
-    const box=giftBox(s.boxes[i%s.boxes.length],names.length?name:null);
+    // En modo foto con «Ocultar nombres», la captura sale sin etiquetas.
+    const showLabel=names.length&&!(photoMode&&photoHideNames);
+    if(showLabel)labelCount++;
+    const box=giftBox(s.boxes[i%s.boxes.length],showLabel?name:null);
     box.userData.giftIndex=i;
     // Zona de toque generosa e invisible: tocar la caja (o su etiqueta) cuenta
     const hit=new THREE.Mesh(new THREE.BoxGeometry(1.25,1.7,1.25),
@@ -704,9 +940,12 @@ function buildTree(){
   snowPts=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:.042,
     transparent:true,opacity:.6}));
   snowPts.visible=!!s.snow;
+  if(window.__snowOld){scene.remove(window.__snowOld);
+    window.__snowOld.geometry.dispose();window.__snowOld.material.dispose();}
+  window.__snowOld=snowPts;
   scene.add(snowPts);
 }
-function setTree(name,color,names,style){
+function setTree(name,color,names,style,look){
   // Sin nombre = árbol genérico de muestra (landing/ejemplo): título
   // universal, sin nombre personal. Con nombre, el árbol de cada quien.
   $("#title").textContent=name?"El árbol de "+name:"Mi Árbol de Navidad";
@@ -715,6 +954,14 @@ function setTree(name,color,names,style){
   if(color&&PALETTES[color])curColor=color;
   if(style&&STYLES[style]){savedStyle=style;ownedStyles.add(style);
     if(!previewStyle)curStyle=style;}
+  if(look){
+    savedBackground=BACKGROUNDS[look.background]?look.background:"minimal";
+    savedBackgroundPhoto=look.backgroundPhoto||"";
+    savedOwnerPhoto=look.ownerPhoto||"";
+    if(!previewBackground){curBackground=savedBackground;
+      curBackgroundPhoto=savedBackgroundPhoto;}
+    if(!previewOwnerPhoto)curOwnerPhoto=savedOwnerPhoto;
+  }
   giftNames=names||[];
   buildTree();
 }
@@ -925,6 +1172,8 @@ let thumbCache={};
 function styleThumbs(){
   if(!renderer||Object.keys(thumbCache).length)return thumbCache;
   const keepStyle=curStyle,keepRot=rotY;
+  const keepBg=curBackground,keepOwner=curOwnerPhoto;
+  curBackground="minimal";curOwnerPhoto="";
   rotY=0.5;
   for(const id of Object.keys(STYLES)){
     curStyle=id;buildTree();
@@ -933,7 +1182,8 @@ function styleThumbs(){
     renderer.render(scene,camera);
     thumbCache[id]=canvas.toDataURL("image/jpeg",.72);
   }
-  scene.background=null;curStyle=keepStyle;rotY=keepRot;buildTree();
+  scene.background=null;curStyle=keepStyle;rotY=keepRot;
+  curBackground=keepBg;curOwnerPhoto=keepOwner;buildTree();
   return thumbCache;
 }
 function styleGalleryHTML(selected){
@@ -989,44 +1239,114 @@ function simulatedPayment(styleId){
   });
 }
 function markGallery(id){
-  document.querySelectorAll("#styleGallery .style-card").forEach(c=>
-    c.setAttribute("aria-pressed",c.dataset.style===id));
+  document.querySelectorAll("#styleGallery .style-card").forEach(c=>{
+    c.setAttribute("aria-pressed",c.dataset.style===id);
+    c.classList.toggle("previewing",c.dataset.style===previewStyle);
+  });
+}
+function markBgChips(){
+  document.querySelectorAll("#designBgChips button").forEach(c=>{
+    c.setAttribute("aria-pressed",c.dataset.bg===curBackground);
+    c.classList.toggle("previewing",c.dataset.bg===previewBackground);
+  });
+}
+function paintOwnerPhotoBtn(){
+  const b=$("#ownerPhotoBtn");if(!b)return;
+  b.innerHTML=(curOwnerPhoto
+    ?`<img src="${curOwnerPhoto}" alt="">`
+    :`<span class="phIco" aria-hidden="true">🖼️</span>`)+
+    `<span>${curOwnerPhoto?"Mi foto":"Foto mía"}</span>`;
+  b.classList.toggle("previewing",previewOwnerPhoto);
+  const x=$("#ownerPhotoX");if(x)x.classList.toggle("hidden",!curOwnerPhoto);
 }
 function hidePreviewBar(){$("#previewBar")?.remove();
-  document.querySelectorAll(".style-card.previewing")
+  document.querySelectorAll(".style-card.previewing,.bgChips button.previewing")
     .forEach(c=>c.classList.remove("previewing"));
   const h=$("#previewActions");if(h)h.innerHTML="";}
-/* La vista previa SOLO vive mientras eliges en Diseño. Al salir de ahí
-   (Home, otra sección, cerrar la hoja) se restaura el diseño real
-   guardado: jamás se queda puesta una previsualización sin comprar. */
-function cancelPreview(){
-  if(!previewStyle)return;
-  previewStyle=null;prevStyle=null;hidePreviewBar();
-  curStyle=savedStyle;buildTree();markGallery(savedStyle);
-}
-function showPreviewBar(styleId,onKeep,onBack,host,keepLabel){
-  hidePreviewBar();
-  const s=STYLES[styleId];
-  // Sin aviso sobre el árbol: solo el borde punteado de su miniatura y
-  // la línea diminuta dentro de la barra compacta de Diseño.
-  document.querySelector(`#styleGallery [data-style="${styleId}"]`)
-    ?.classList.add("previewing");
-  const inner=`<p class="barTitle">👀 «${esc(s.n)}» · ${fmtPrice(s.price)} <span style="font-weight:400">(simulado, 0,00 €)</span></p>
+/* Vista previa unificada (estilo, fondo y foto del dueño): solo vive
+   mientras eliges en Diseño. «✓» confirma y guarda; «↩» o salir de
+   Diseño restaura lo real guardado. Jamás se persiste una previa. */
+let lookHooks={};
+const anyPreview=()=>!!(previewStyle||previewBackground||previewOwnerPhoto);
+function refreshPreviewBar(){
+  if(!anyPreview()){hidePreviewBar();return;}
+  const parts=[];
+  if(previewStyle)parts.push(`👀 «${esc(STYLES[previewStyle].n)}» · ${fmtPrice(STYLES[previewStyle].price)} <span style="font-weight:400">(simulado, 0,00 €)</span>`);
+  if(previewBackground)parts.push(`🖼️ Fondo «${esc(BACKGROUNDS[previewBackground].n)}»`);
+  if(previewOwnerPhoto)parts.push(curOwnerPhoto?"📷 Tu foto en un cuadro":"📷 Quitar tu foto");
+  const needsPay=previewStyle&&STYLES[previewStyle].price>0&&!ownedStyles.has(previewStyle);
+  const inner=`<p class="barTitle">${parts.join(" · ")}</p>
     <div class="row">
-      <button class="btn btn-gold" id="previewKeep">${esc(keepLabel)}</button>
+      <button class="btn btn-gold" id="previewKeep">${needsPay?`✓ Simular ${fmtPrice(STYLES[previewStyle].price)}`:"✓ Me lo quedo"}</button>
       <button class="btn btn-ghost" id="previewBack">↩ Volver</button>
     </div>`;
-  if(host){ // dentro de la hoja de diseño: el slider sigue abierto
+  const host=$("#previewActions");
+  if(host){
     host.innerHTML=`<div class="previewInline" role="dialog"
-      aria-label="Vista previa del estilo ${esc(s.n)}">${inner}</div>`;
+      aria-label="Vista previa de tu diseño">${inner}</div>`;
   }else{
+    $("#previewBar")?.remove();
     const bar=document.createElement("div");bar.id="previewBar";bar.setAttribute("role","dialog");
-    bar.setAttribute("aria-label","Vista previa del estilo "+s.n);
-    bar.innerHTML=inner;
-    document.body.appendChild(bar);
+    bar.setAttribute("aria-label","Vista previa de tu diseño");
+    bar.innerHTML=inner;document.body.appendChild(bar);
   }
-  $("#previewKeep").onclick=onKeep;
-  $("#previewBack").onclick=onBack;
+  markGallery(curStyle);markBgChips();paintOwnerPhotoBtn();
+  $("#previewKeep").onclick=keepPreview;
+  $("#previewBack").onclick=backPreview;
+}
+async function keepPreview(){
+  const styleId=previewStyle;
+  const needsPay=styleId&&STYLES[styleId].price>0&&!ownedStyles.has(styleId);
+  if(needsPay){
+    const ok=await simulatedPayment(styleId);
+    if(!ok)return; // sigue en vista previa, puede volver
+    ownedStyles.add(styleId);
+    if(lookHooks.ownedKey)try{localStorage.setItem(lookHooks.ownedKey,
+      JSON.stringify([...ownedStyles]));}catch{}
+  }
+  if(styleId){savedStyle=styleId;curStyle=styleId;}
+  if(previewBackground){savedBackground=previewBackground;
+    savedBackgroundPhoto=curBackgroundPhoto;curBackground=savedBackground;}
+  if(previewOwnerPhoto)savedOwnerPhoto=curOwnerPhoto;
+  previewStyle=null;prevStyle=null;previewBackground=null;previewOwnerPhoto=false;
+  hidePreviewBar();buildTree();markGallery(savedStyle);markBgChips();paintOwnerPhotoBtn();
+  if(lookHooks.apply)await lookHooks.apply(styleId);
+  if(styleId&&lookHooks.onKeep)lookHooks.onKeep(styleId,needsPay);
+}
+function restorePreview(){
+  previewStyle=null;prevStyle=null;previewBackground=null;previewOwnerPhoto=false;
+  curStyle=savedStyle;curBackground=savedBackground;
+  curBackgroundPhoto=savedBackgroundPhoto;curOwnerPhoto=savedOwnerPhoto;
+  hidePreviewBar();buildTree();markGallery(savedStyle);markBgChips();paintOwnerPhotoBtn();
+}
+function backPreview(){
+  restorePreview();
+  if(lookHooks.onBack)lookHooks.onBack();
+}
+/* Salir de Diseño por cualquier vía = diseño/fondo/foto reales. */
+function cancelPreview(){
+  if(!anyPreview())return;
+  restorePreview();
+}
+function pickBackground(id,apply,hooks={},photoData){
+  lookHooks={...lookHooks,...hooks,apply:apply||lookHooks.apply};
+  if(id===savedBackground&&(photoData===undefined||photoData===savedBackgroundPhoto)){
+    previewBackground=null;curBackground=savedBackground;
+    curBackgroundPhoto=savedBackgroundPhoto;
+    buildTree();markBgChips();refreshPreviewBar();return;
+  }
+  previewBackground=id;curBackground=id;
+  if(photoData!==undefined)curBackgroundPhoto=photoData;
+  buildTree();markBgChips();refreshPreviewBar();
+}
+function pickOwnerPhoto(data,apply,hooks={}){
+  lookHooks={...lookHooks,...hooks,apply:apply||lookHooks.apply};
+  if(data===savedOwnerPhoto){
+    previewOwnerPhoto=false;curOwnerPhoto=savedOwnerPhoto;
+  }else{
+    previewOwnerPhoto=true;curOwnerPhoto=data;
+  }
+  buildTree();paintOwnerPhotoBtn();refreshPreviewBar();
 }
 /* Slider horizontal de estilos: deslizar centra una tarjeta y ese estilo
    se previsualiza en vivo; tocar una tarjeta la centra y previsualiza. */
@@ -1086,22 +1406,24 @@ function wireStyleSlider(onPick){
    pago simulado si es premium y aún no es tuyo); «Volver a mi estilo»
    restaura el guardado sin tocar nada. */
 async function pickStyle(styleId,apply,ownedKey,hooks={}){
+  lookHooks={...lookHooks,...hooks,apply:apply||lookHooks.apply,ownedKey};
   if(ownedKey){try{JSON.parse(localStorage.getItem(ownedKey)||"[]")
     .forEach(id=>ownedStyles.add(id));}catch{}}
   const rememberOwned=()=>{ownedStyles.add(styleId);
     if(ownedKey)try{localStorage.setItem(ownedKey,JSON.stringify([...ownedStyles]));}catch{}};
-  if(styleId===savedStyle){ // el tuyo: sin vista previa que decidir
-    if(previewStyle){previewStyle=null;prevStyle=null;hidePreviewBar();
-      curStyle=savedStyle;buildTree();}
-    markGallery(styleId);
+  if(styleId===savedStyle){ // el tuyo: sin vista previa de estilo que decidir
+    if(previewStyle){previewStyle=null;prevStyle=null;curStyle=savedStyle;buildTree();}
+    markGallery(styleId);refreshPreviewBar();
     return true;
   }
   if(STYLES[styleId].price===0||ownedStyles.has(styleId)){
     // Ya comprado (o gratis): se activa directamente al tocarlo,
     // sin precio, sin ventana de vista previa y sin pasar por caja.
+    // Si había fondo/foto en previa, sigue esperando su ✓.
     rememberOwned();
-    previewStyle=null;prevStyle=null;hidePreviewBar();
+    previewStyle=null;prevStyle=null;
     savedStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
+    refreshPreviewBar();
     if(apply)await apply(styleId);
     if(hooks.onKeep)hooks.onKeep(styleId,false);
     return true;
@@ -1109,27 +1431,7 @@ async function pickStyle(styleId,apply,ownedKey,hooks={}){
   if(styleId===previewStyle)return true;
   if(!previewStyle)prevStyle=savedStyle;
   previewStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
-  const needsPay=STYLES[styleId].price>0&&!ownedStyles.has(styleId);
-  showPreviewBar(styleId,
-    async()=>{ // Me lo quedo -> ahora sí, pago simulado si premium
-      if(needsPay){
-        const ok=await simulatedPayment(styleId);
-        if(!ok)return; // sigue en vista previa, puede volver
-        rememberOwned();
-      }
-      previewStyle=null;prevStyle=null;hidePreviewBar();
-      savedStyle=styleId;curStyle=styleId;buildTree();markGallery(styleId);
-      if(apply)await apply(styleId);
-      if(hooks.onKeep)hooks.onKeep(styleId,needsPay);
-    },
-    ()=>{ // Volver a mi estilo: restaura sin guardar nada
-      const back=prevStyle||savedStyle;
-      previewStyle=null;prevStyle=null;hidePreviewBar();
-      curStyle=back;savedStyle=back;buildTree();markGallery(back);
-      if(hooks.onBack)hooks.onBack();
-    },
-    hooks.host||null,
-    needsPay?`✓ Simular ${fmtPrice(STYLES[styleId].price)}`:"✓ Me lo quedo");
+  refreshPreviewBar();
   return true;
 }
 
@@ -1183,6 +1485,12 @@ function shareButtons(text,url){
     <a class="btn btn-ghost" style="margin-top:10px" target="_blank" rel="noopener" href="${fb}">Facebook</a>
   </div>`;
 }
+function bgChipsHTML(id,selected){
+  return `<div class="bgChips" id="${id}" role="group" aria-label="Fondo del árbol">
+    ${Object.entries(BACKGROUNDS).map(([bid,b])=>`<button type="button" data-bg="${bid}"
+      aria-pressed="${bid===selected}" title="Fondo: ${esc(b.n)}">${b.e} ${esc(b.n)}</button>`).join("")}
+  </div>`;
+}
 function colorsHTML(selected,compact=false){
   return `<div class="colors" id="colors" role="group" aria-label="Color de las lucecitas">
     ${Object.keys(PALETTES).map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===selected}"
@@ -1197,7 +1505,7 @@ function colorsHTML(selected,compact=false){
 let photoName="";
 function enterPhotoMode(name){
   if(!renderer){alert("Tu navegador no cargó el árbol 3D.");return;}
-  photoName=name;photoMode=true;camZoom=.92;camLift=0;
+  photoName=name;photoMode=true;photoHideNames=false;camZoom=.92;camLift=0;
   document.body.classList.add("photo-open");
   $("#treeWrap").classList.add("photo-mode");
   $(".dragHint").textContent="↔ gira · ↕ encuadra";
@@ -1207,10 +1515,20 @@ function enterPhotoMode(name){
   bar.innerHTML=`<div class="photoRow">
     <span class="zoomIco" aria-hidden="true">🔍</span>
     <input type="range" id="photoZoom" min="70" max="160" value="92" aria-label="Zoom de la foto">
+    <button id="togglePhotoNames" class="photoIconBtn" aria-pressed="false"
+      aria-label="Ocultar nombres en la foto" title="Ocultar nombres en la foto">🙈</button>
     <button id="takePhoto" aria-label="Tomar foto y compartir" title="Tomar foto y compartir">📸</button>
     <button id="cancelPhoto" aria-label="Cancelar" title="Cancelar">✕</button></div>`;
   document.body.appendChild(bar);
   $("#photoZoom").addEventListener("input",e=>{camZoom=e.target.value/100;});
+  // Ocultar nombres solo en esta foto: el árbol no cambia.
+  $("#togglePhotoNames").onclick=e=>{
+    photoHideNames=!photoHideNames;
+    e.currentTarget.setAttribute("aria-pressed",photoHideNames);
+    e.currentTarget.textContent=photoHideNames?"👁️":"🙈";
+    e.currentTarget.title=photoHideNames?"Mostrar nombres en la foto":"Ocultar nombres en la foto";
+    buildTree();
+  };
   $("#cancelPhoto").onclick=exitPhotoMode;
   $("#takePhoto").onclick=async()=>{
     const btn=$("#takePhoto");btn.disabled=true;btn.textContent="⏳";
@@ -1219,7 +1537,9 @@ function enterPhotoMode(name){
   };
 }
 function exitPhotoMode(){
-  photoMode=false;camZoom=1;camLift=0;
+  const hadHidden=photoHideNames;
+  photoMode=false;photoHideNames=false;camZoom=1;camLift=0;
+  if(hadHidden)buildTree(); // las etiquetas vuelven a tu árbol
   document.body.classList.remove("photo-open");
   $("#treeWrap").classList.remove("photo-mode");
   $(".dragHint").textContent="↔ Arrastra para girar el árbol";
@@ -1359,7 +1679,10 @@ const SAMPLE_GIFTS=[
    lucecitas y los diseños viven dentro, en Diseño del navbar del dueño. */
 function viewHome(){
   highlightIdx=-1;
-  setTree(null,"dorado",SAMPLE_GIFTS.map(g=>g.to),"clasico");
+  previewBackground=null;previewOwnerPhoto=false;
+  setTree(null,"dorado",SAMPLE_GIFTS.map(g=>g.to),"clasico",
+    {background:"minimal",backgroundPhoto:"",ownerPhoto:""});
+  let createBg="minimal",createBgPhoto="";
   $("#subtitle").textContent="Toca una cajita del árbol y mira un regalo de ejemplo. Después, crea el tuyo.";
   app.innerHTML=`
   <div id="sampleBox" class="hidden"></div>
@@ -1368,6 +1691,13 @@ function viewHome(){
     <p class="hint">Deja regalos-carta bajo tu árbol 3D para tus seres queridos y envía a cada persona su enlace secreto por WhatsApp. Gratis, sin cuentas, en un minuto.</p>
     <label for="name" style="text-align:left">Tu nombre</label>
     <input type="text" id="name" maxlength="40" placeholder="Ej.: María" autocomplete="name">
+    <div class="createBg">
+      <label style="margin:0">🖼️ Fondo de tu árbol</label>
+      <p class="hint">Tócalo y míralo puesto arriba. Podrás cambiarlo cuando quieras, en Diseño.</p>
+      ${bgChipsHTML("createBgChips","minimal")}
+      <input type="file" id="createBgPhoto" accept="image/*" class="hidden"
+        aria-label="Subir tu foto de fondo">
+    </div>
     <button class="btn btn-gold" id="create">Crear mi árbol 🎁</button>
     <p class="err hidden" id="err"></p>
   </section>`;
@@ -1386,6 +1716,21 @@ function viewHome(){
       $("#treeWrap").scrollIntoView({behavior:"smooth",block:"start"});};
     box.appendChild(back);
   };
+  const paintCreateBg=()=>{
+    document.querySelectorAll("#createBgChips button").forEach(c=>
+      c.setAttribute("aria-pressed",c.dataset.bg===createBg));
+    curBackground=createBg;curBackgroundPhoto=createBgPhoto;buildTree();
+  };
+  $("#createBgChips").addEventListener("click",e=>{
+    const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.bg==="foto"&&!createBgPhoto){$("#createBgPhoto").click();return;}
+    createBg=b.dataset.bg;paintCreateBg();
+  });
+  $("#createBgPhoto").addEventListener("change",async e=>{
+    const f=e.target.files[0];if(!f)return;
+    try{createBgPhoto=await shrinkPhoto(f);createBg="foto";paintCreateBg();}
+    catch(err){const el=$("#err");el.textContent=err.message;el.classList.remove("hidden");}
+  });
   $("#name").addEventListener("keydown",e=>{if(e.key==="Enter")$("#create").click();});
   $("#create").onclick=async()=>{
     const name=$("#name").value.trim(),err=$("#err");
@@ -1395,7 +1740,8 @@ function viewHome(){
     $("#create").disabled=true;$("#create").textContent="Creando tu árbol…";
     try{
       const d=await api("/api/tree",{method:"POST",
-        body:JSON.stringify({name,color:"dorado",style:"clasico"})});
+        body:JSON.stringify({name,color:"dorado",style:"clasico",
+          background:createBg,backgroundPhoto:createBg==="foto"?createBgPhoto:""})});
       location.href="?arbol="+d.treeId+"&llave="+d.owner+"&nuevo=1";
     }catch(e){err.textContent=e.message;err.classList.remove("hidden");
       $("#create").disabled=false;$("#create").textContent="Crear mi árbol 🎁";}
@@ -1415,7 +1761,8 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   (tree.ownedStyles||[]).forEach(id=>ownedStyles.add(id));
   try{JSON.parse(localStorage.getItem("miarbol-owned-"+treeId)||"[]")
     .forEach(id=>ownedStyles.add(id));}catch{}
-  setTree(tree.name,tree.color,tree.gifts.map(g=>g.to),tree.style);
+  setTree(tree.name,tree.color,
+    tree.gifts.map(g=>g.hideName?"Para ti":g.to),tree.style,tree);
   document.body.classList.add("owner");
   const myLink=ownerLink(treeId,owner);
   const ICON={
@@ -1441,6 +1788,18 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       <span class="designIco" aria-hidden="true">🎨</span>
       ${colorsHTML(tree.color,true)}
       <button type="button" class="sheetClose" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <div class="designRow">
+      <span class="designIco" aria-hidden="true">🖼️</span>
+      ${bgChipsHTML("designBgChips",curBackground)}
+      <button type="button" class="ownerPhotoBtn" id="ownerPhotoBtn"
+        title="Tu foto en un cuadro en el fondo" aria-label="Poner tu foto en un cuadro en el fondo"></button>
+      <button type="button" class="ownerPhotoX hidden" id="ownerPhotoX"
+        title="Quitar tu foto del cuadro" aria-label="Quitar tu foto del cuadro">✕</button>
+      <input type="file" id="bgPhotoInput" accept="image/*" class="hidden"
+        aria-label="Subir tu foto de fondo">
+      <input type="file" id="ownerPhotoInput" accept="image/*" class="hidden"
+        aria-label="Subir tu foto para el cuadro">
     </div>
     <div id="styleGalleryWrap">${styleGalleryHTML(curStyle)}</div>
     <div id="previewActions"></div>
@@ -1524,11 +1883,12 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   function renderList(gifts){
     tree.gifts=gifts;
     const gc=$("#giftCount");if(gc)gc.textContent=gifts.length;
-    setTree(tree.name,tree.color,gifts.map(g=>g.to),savedStyle);
+    setTree(tree.name,tree.color,
+      gifts.map(g=>g.hideName?"Para ti":g.to),savedStyle,tree);
     listEl.innerHTML=gifts.length?gifts.map(g=>`
       <div class="gift-item">
-        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}
-          <small>${OBJECTS[g.object]?.n||""} · enlace secreto listo para enviar</small></div>
+        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}
+          <small>${OBJECTS[g.object]?.n||""} · ${g.hideName?"en el árbol su caja dice «Para ti»":"enlace secreto listo para enviar"}</small></div>
         <button class="mini" data-act="view" data-t="${g.token}">Ver</button>
         <button class="mini" data-act="send" data-t="${g.token}">Enviar</button>
         <button class="mini" data-act="edit" data-t="${g.token}">Editar</button>
@@ -1542,8 +1902,10 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   const saveLook=async()=>{
     try{await api("/api/tree",{method:"PUT",
       body:JSON.stringify({treeId,owner,style:savedStyle,color:curColor,
-        ownedStyles:[...ownedStyles]})});
-      tree.style=savedStyle;tree.color=curColor;
+        background:savedBackground,backgroundPhoto:savedBackgroundPhoto,
+        ownerPhoto:savedOwnerPhoto,ownedStyles:[...ownedStyles]})});
+      tree.style=savedStyle;tree.color=curColor;tree.background=savedBackground;
+      tree.backgroundPhoto=savedBackgroundPhoto;tree.ownerPhoto=savedOwnerPhoto;
     }catch(e){alert(e.message);}
   };
   $("#colors").addEventListener("click",e=>{
@@ -1568,6 +1930,25 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     });
   });
   wireSlider();
+  paintOwnerPhotoBtn();markBgChips();
+  const lookHookOpts={onBack:()=>centerStyleCard(savedStyle)};
+  $("#designBgChips").addEventListener("click",e=>{
+    const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.bg==="foto"&&!curBackgroundPhoto){$("#bgPhotoInput").click();return;}
+    pickBackground(b.dataset.bg,saveLook,lookHookOpts);
+  });
+  $("#bgPhotoInput").addEventListener("change",async e=>{
+    const f=e.target.files[0];e.target.value="";if(!f)return;
+    try{pickBackground("foto",saveLook,lookHookOpts,await shrinkPhoto(f));}
+    catch(err){alert(err.message);}
+  });
+  $("#ownerPhotoBtn").onclick=()=>$("#ownerPhotoInput").click();
+  $("#ownerPhotoInput").addEventListener("change",async e=>{
+    const f=e.target.files[0];e.target.value="";if(!f)return;
+    try{pickOwnerPhoto(await shrinkPhoto(f),saveLook,lookHookOpts);}
+    catch(err){alert(err.message);}
+  });
+  $("#ownerPhotoX").onclick=()=>pickOwnerPhoto("",saveLook,lookHookOpts);
 
   /* Página exclusiva de crear/editar regalo: solo el regalo, nada más.
      Se sale únicamente por «Cancelar» (con confirmación si hay cambios)
@@ -1583,6 +1964,12 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       <p class="hint">Escribe su carta con calma. Solo sales de aquí cancelando o ${gift?"guardando los cambios":"creando el regalo"}.</p>
       <label for="to">¿Para quién es? <span class="req" aria-hidden="true">*</span></label>
       <input type="text" id="to" maxlength="60" placeholder="Nombre de esa persona" value="${esc(gift?.to||"")}">
+      <label class="toggleRow" for="hideName">
+        <input type="checkbox" id="hideName" ${gift?.hideName?"checked":""}>
+        <span class="txt"><strong>🙈 Ocultar su nombre en el árbol</strong>
+        <span>Su caja dirá «Para ti»: nadie sabrá que le regalaste a esa persona. Su enlace abre su carta igual.</span></span>
+        <span class="sw" aria-hidden="true"></span>
+      </label>
       <label for="thanks">💛 ¿Qué agradeces de haberle tenido este año contigo? <span class="req" aria-hidden="true">*</span></label>
       <textarea id="thanks" maxlength="1200" placeholder="Gracias por…">${esc(gift?.thanks||"")}</textarea>
       <label for="anecdote">😄 Una anécdota de este año juntos</label>
@@ -1628,7 +2015,8 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     window.scrollTo(0,0);
     mountObject($("#objPreview"),object);
     const snapshot=()=>JSON.stringify({to:$("#to").value,thanks:$("#thanks").value,
-      anecdote:$("#anecdote").value,hope:$("#hope").value,object,photo:photoData});
+      anecdote:$("#anecdote").value,hope:$("#hope").value,object,photo:photoData,
+      hideName:$("#hideName").checked});
     const initial=snapshot();
     const showFormErr=m=>{const e=$("#formErr");e.textContent=m;e.classList.remove("hidden");};
     function selectObject(o){
@@ -1694,7 +2082,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       if(!validate())return;
       const body={treeId,owner,to:$("#to").value.trim(),thanks:$("#thanks").value.trim(),
         anecdote:$("#anecdote").value.trim(),hope:$("#hope").value.trim(),object,photo:photoData,
-        example:gift?!!gift.example:false};
+        hideName:$("#hideName").checked,example:gift?!!gift.example:false};
       const btn=$("#saveGift");btn.disabled=true;btn.textContent="Guardando…";
       $("#cancelGift").disabled=true;
       try{
@@ -1763,7 +2151,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     const link=giftLink(saved.gift.token);
     $("#justSaved").innerHTML=`<section class="card" id="justSavedCard">
       <h2>${saved.wasEditing?"💾 Cambios guardados":"🎁 ¡Regalo creado!"}</h2>
-      <p class="hint">Ahí está, bajo tu árbol, con su etiqueta «${esc(saved.gift.to)}» y su ${esc(OBJECTS[saved.gift.object]?.n||"objeto")} en 3D dentro de la carta. Ahora envíaselo solo a ${esc(saved.gift.to)}:</p>
+      <p class="hint">Ahí está, bajo tu árbol, con su etiqueta «${esc(saved.gift.hideName?"Para ti":saved.gift.to)}»${saved.gift.hideName?" (nombre oculto 🙈)":""} y su ${esc(OBJECTS[saved.gift.object]?.n||"objeto")} en 3D dentro de la carta. Ahora envíaselo solo a ${esc(saved.gift.to)}:</p>
       <p class="linkbox" style="margin-top:12px">${esc(link)}</p>
       <div class="row"><button class="btn btn-gold" id="copyGift" style="margin-top:10px">Copiar enlace</button>
       <a class="btn btn-green" style="margin-top:10px" target="_blank" rel="noopener"
@@ -1794,7 +2182,7 @@ async function viewGift(token){
   const ownIdx=Math.max(0,Math.min(d.index??names.indexOf(g.to),names.length-1));
   highlightIdx=ownIdx;
   // El ejemplo es genérico: título universal, sin nombre personal.
-  setTree(g.example?null:d.from,d.color,names,d.style);
+  setTree(g.example?null:d.from,d.color,names,d.style,d);
   $("#subtitle").textContent=g.example
     ?"Así se ve un regalo de ejemplo. Busca el nombre con el halo dorado y toca su caja."
     :`${g.to}, ${d.from} te ha dejado un regalo bajo su árbol.`;
@@ -1802,7 +2190,9 @@ async function viewGift(token){
   <section class="card" style="text-align:center">
     ${g.example?'<span class="tag">REGALO DE EJEMPLO</span>':""}
     <h2>Busca tu nombre y toca tu caja 🎁</h2>
-    <p class="hint">Gira el árbol con el dedo: tu cajita, <strong>${esc(g.to)}</strong>,
+    <p class="hint">Gira el árbol con el dedo: tu cajita${names[ownIdx]!==g.to
+      ?`, con la etiqueta <strong>«${esc(names[ownIdx])}»</strong>,`
+      :`, <strong>${esc(g.to)}</strong>,`}
       lleva un halo dorado que pulsa. Tócala y se abre tu carta.
       Las demás cajas son para otras personas y no se abren desde tu enlace.</p>
     <p id="tapStatus" aria-live="polite"></p>
@@ -1834,7 +2224,7 @@ async function viewPublicTree(treeId){
   catch(e){app.innerHTML=`<section class="card"><h2>Ups</h2><p class="err">${esc(e.message)}</p>
     <a class="btn btn-gold" href="${rootLink()}">Crea tu propio árbol con tus propios regalos</a></section>`;return;}
   highlightIdx=-1;
-  setTree(tree.name,tree.color,tree.gifts.map(g=>g.to),tree.style);
+  setTree(tree.name,tree.color,tree.gifts.map(g=>g.to),tree.style,tree);
   $("#subtitle").textContent=`${tree.name} ha dejado regalos bajo su árbol para sus seres queridos.`;
   onGiftTap=i=>{
     const st=$("#tapStatus");
