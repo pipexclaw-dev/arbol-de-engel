@@ -78,6 +78,14 @@ export async function onRequest(context) {
     }
     if (route === "gift" && method === "GET") {
       const t = url.searchParams.get("token") || "";
+      if (t === "ejemplo") {
+        return json({ from: "ENGEL", color: "dorado", gift: {
+          token: "ejemplo", to: "Persona de ejemplo", example: true, object: "estrella", photo: "",
+          thanks: "💛 Gracias por haber estado este año conmigo, un año más en la vida. Tu compañía hizo los días difíciles más ligeros y los buenos, todavía mejores.",
+          anecdote: "😄 ¿Te acuerdas de aquella tarde que nos reímos hasta que nos dolió la barriga? Todavía me río solo de pensarlo. (Esto es un ejemplo: tu carta llevará tu anécdota de verdad.)",
+          hope: "🌟 El próximo año quiero compartir contigo más ratos sin prisa. Sigue adelante, que yo sigo a tu lado. Sigamos juntos.",
+        }});
+      }
       const raw = t ? await env.KV.get("gift:" + t) : null;
       if (!raw) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
       const ref = JSON.parse(raw);
