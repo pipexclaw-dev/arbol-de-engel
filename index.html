@@ -232,6 +232,44 @@ input.invalid,textarea.invalid{border-color:#ef476f!important;
 .spinner{width:44px;height:44px;border:5px solid #ffffff2e;border-top-color:var(--gold);
   border-radius:50%;margin:22px auto;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* Navbar inferior del dueño: el árbol protagonista, secciones en hojas */
+body.owner main{padding-bottom:118px}
+body.owner footer{display:none}
+#ownerNav{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:35;
+  width:min(540px,calc(100vw - 20px));display:flex;align-items:flex-end;gap:2px;
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+  background:#0b1e36f2;border:1px solid #e8b64c66;border-radius:24px;
+  box-shadow:0 18px 44px #000b;backdrop-filter:blur(10px)}
+#ownerNav button{flex:1;background:none;border:0;cursor:pointer;color:var(--muted);
+  font-family:inherit;font-size:.72rem;font-weight:700;display:flex;flex-direction:column;
+  align-items:center;gap:3px;padding:6px 2px 2px;border-radius:16px}
+#ownerNav button svg{width:25px;height:25px}
+#ownerNav button[aria-pressed=true]{color:var(--gold2);background:#e8b64c1f}
+#ownerNav #navAdd{flex:1.15;color:#4a2f00}
+#ownerNav #navAdd .plus{width:54px;height:54px;border-radius:50%;margin-top:-26px;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,var(--gold2),var(--gold));
+  box-shadow:0 10px 24px #e8b64c55;border:3px solid #0b1e36}
+#ownerNav #navAdd .plus svg{width:30px;height:30px}
+#ownerNav #navAdd span.lbl{color:var(--gold2)}
+body.gift-editor #ownerNav{display:none}
+body.owner #photoBar,body.owner #previewBar{bottom:104px}
+.owner-sheet{display:none}
+.owner-sheet.open{display:block;position:fixed;left:50%;transform:translateX(-50%);
+  bottom:100px;z-index:34;width:min(540px,calc(100vw - 20px));
+  max-height:calc(100dvh - 190px);overflow:auto;margin:0;
+  background:#0e2a4af5;animation:sheetUp .22s ease-out}
+@keyframes sheetUp{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.owner-sheet.open{animation:none}}
+.sheetHead{display:flex;align-items:flex-start;gap:10px}
+.sheetHead h2{flex:1}
+.sheetClose{flex:none;width:38px;height:38px;border-radius:50%;cursor:pointer;
+  border:1px solid var(--line);background:#ffffff14;color:var(--ink);
+  font-size:1.15rem;line-height:1}
+.keyIcon{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;background:#e8b64c1f;border:1px solid #e8b64c66;color:var(--gold2)}
+.keyIcon svg{width:30px;height:30px}
 </style>
 </head>
 <body>
@@ -425,7 +463,7 @@ function tagSprite(name){
   x.beginPath();x.roundRect(8,18,368,92,26);x.fill();x.stroke();
   x.fillStyle="#7c2d12";x.textAlign="center";x.textBaseline="middle";
   let size=52;x.font=`700 ${size}px Georgia,serif`;
-  const label="Para "+name;
+  const label=name;
   while(x.measureText(label).width>330&&size>24){size-=4;x.font=`700 ${size}px Georgia,serif`;}
   x.fillText(label,192,66);
   const tex=new THREE.CanvasTexture(c);tex.anisotropy=4;
@@ -853,7 +891,7 @@ function showPreviewBar(styleId,onKeep,onBack){
 }
 /* Premium: primero se previsualiza puesto en el árbol; solo al pulsar
    «Me lo quedo» llega el pago simulado y se guarda. Cancelar restaura. */
-async function pickStyle(styleId,apply,ownedKey){
+async function pickStyle(styleId,apply,ownedKey,hooks={}){
   if(ownedKey){try{JSON.parse(localStorage.getItem(ownedKey)||"[]")
     .forEach(id=>ownedStyles.add(id));}catch{}}
   const rememberOwned=()=>{ownedStyles.add(styleId);
@@ -883,7 +921,8 @@ async function pickStyle(styleId,apply,ownedKey){
       const back=prevStyle||savedStyle;
       previewStyle=null;prevStyle=null;hidePreviewBar();
       curStyle=back;savedStyle=back;buildTree();markGallery(back);
-      $("#styleSection,#app .card")?.scrollIntoView({behavior:"smooth",block:"center"});
+      if(hooks.onBack)hooks.onBack();
+      else $("#styleSection,#app .card")?.scrollIntoView({behavior:"smooth",block:"center"});
     });
   return true;
 }
@@ -1088,30 +1127,33 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   catch(e){app.innerHTML=`<section class="card"><h2>Ups</h2><p class="err">${esc(e.message)}</p>
     <a class="btn btn-gold" href="${rootLink()}">Crear tu propio árbol</a></section>`;return;}
   setTree(tree.name,tree.color,tree.gifts.map(g=>g.to),tree.style);
+  document.body.classList.add("owner");
   const myLink=ownerLink(treeId,owner);
+  const ICON={
+    key:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9.5-9.5"/><path d="M16 6l3 3"/><path d="m19.5 2.5 2 2"/></svg>',
+    gift:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9"/><path d="M12 8v13"/><path d="M12 8s-4.5.2-4.5-2.6C7.5 3 12 3.4 12 8Zm0 0s4.5.2 4.5-2.6C16.5 3 12 3.4 12 8Z"/></svg>',
+    plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>',
+    style:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4Z"/><path d="M19 15l.8 2 2 .8-2 .8L19 20.6l-.8-2-2-.8 2-.8Z"/><path d="M5 16l.6 1.5L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.5Z"/></svg>',
+    share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5" r="2.6"/><circle cx="17.5" cy="19" r="2.6"/><path d="m8.4 10.7 6.7-4.4M8.4 13.3l6.7 4.4"/></svg>'};
+  const sheetHead=t=>`<div class="sheetHead"><h2>${t}</h2>
+    <button type="button" class="sheetClose" data-close aria-label="Cerrar">✕</button></div>`;
   app.innerHTML=`
   <div id="justSaved"></div>
-  ${isNew?`<section class="card"><h2>🎉 ¡Tu árbol está creado, ${esc(tree.name)}!</h2>
-    <div class="warn"><strong>Guarda este enlace secreto.</strong> Es tu llave para crear, editar y eliminar regalos. Sin él no podrás entrar a tu panel. No lo compartas con nadie.</div>
-    <p class="linkbox" style="margin-top:12px">${esc(myLink)}</p>
-    <div class="row"><button class="btn btn-gold" id="copyOwner" style="margin-top:10px">Copiar mi llave 🔑</button>
-    <a class="btn btn-green" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("🔑 Mi llave secreta de mi árbol (solo para mí): "+myLink)}">Guardármela por WhatsApp</a></div>
-  </section>`:""}
-  <section class="card">
-    <h2>Regalos bajo tu árbol (${tree.gifts.length})</h2>
-    <p class="hint">Gira el árbol de arriba con el dedo: cada cajita lleva su etiqueta con nombre.</p>
+  <section class="card owner-sheet" id="giftSection" aria-label="Regalos creados">
+    ${sheetHead(`Regalos bajo tu árbol (<span id="giftCount">${tree.gifts.length}</span>)`)}
+    <p class="hint">Cada cajita lleva su etiqueta con el nombre. Envía a cada persona solo su enlace.</p>
     <div id="giftList"></div>
     <button class="btn btn-gold" id="addGift">＋ Crear un regalo</button>
   </section>
-  <section class="card" id="styleSection">
-    <h2>Estilo de tu árbol</h2>
-    <p class="hint">El básico, «Clásico dorado», es gratis. Los premium se activan con pago simulado (demo: no se cobra nada) y cambian el árbol entero: materiales, luces y fondo.</p>
+  <section class="card owner-sheet" id="styleSection" aria-label="Diseño del árbol">
+    ${sheetHead("Diseño de tu árbol")}
+    <p class="hint">El básico, «Clásico dorado», es gratis. Toca un premium para verlo puesto en tu árbol antes de decidir; el pago es simulado (demo: no se cobra nada).</p>
     <label>Color de las lucecitas</label>
     ${colorsHTML(tree.color)}
     ${styleGalleryHTML(curStyle)}
   </section>
-  <section class="card" id="shareSection">
-    <h2>Comparte tu árbol</h2>
+  <section class="card owner-sheet" id="shareSection" aria-label="Compartir mi árbol">
+    ${sheetHead("Comparte tu árbol")}
     <p class="hint">Hay tres cosas distintas. No se mezclan:</p>
     <h3>📸 1. Imagen de mi árbol</h3>
     <p class="hint">Para tu estado de WhatsApp, Reels o Facebook. Se abre la cámara sobre tu árbol 3D de verdad: lo giras, eliges el encuadre y tomas la foto con tus cajitas. El mensaje con el enlace va en el texto que la acompaña.</p>
@@ -1122,15 +1164,60 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     <button class="btn btn-ghost" id="copyPublic" style="margin-top:10px">Copiar enlace de mi árbol</button>
     ${shareButtons(`🎄 Este es mi árbol de Navidad, con regalos para mis seres queridos. Gira el árbol y busca tu nombre:`,publicTreeLink(treeId))}
     <h3>🎁 3. Enlace de cada regalo</h3>
-    <p class="hint">Eso es otra cosa: cada regalo tiene su enlace secreto y se envía solo a esa persona con el botón «Enviar» de su regalo, arriba. Solo ella puede abrir su carta.</p>
-  </section>`;
+    <p class="hint">Eso es otra cosa: cada regalo tiene su enlace secreto y se envía solo a esa persona con el botón «Enviar» de su regalo, en la sección de regalos. Solo ella puede abrir su carta.</p>
+  </section>
+  <nav id="ownerNav" aria-label="Tu árbol">
+    <button type="button" id="navKey" aria-haspopup="dialog">${ICON.key}<span>Llave</span></button>
+    <button type="button" id="navGifts" aria-pressed="false">${ICON.gift}<span>Regalos</span></button>
+    <button type="button" id="navAdd" aria-label="Crear un regalo nuevo"><span class="plus">${ICON.plus}</span><span class="lbl">Crear</span></button>
+    <button type="button" id="navStyle" aria-pressed="false">${ICON.style}<span>Diseño</span></button>
+    <button type="button" id="navShare" aria-pressed="false">${ICON.share}<span>Compartir</span></button>
+  </nav>`;
+  /* Hojas del navbar: una abierta cada vez, volver fácil */
+  const sheets={gifts:$("#giftSection"),style:$("#styleSection"),share:$("#shareSection")};
+  const navBtns={gifts:$("#navGifts"),style:$("#navStyle"),share:$("#navShare")};
+  function openSheet(name){
+    for(const k of Object.keys(sheets)){
+      sheets[k].classList.toggle("open",k===name);
+      navBtns[k].setAttribute("aria-pressed",k===name);
+    }
+  }
+  function closeSheets(){openSheet(null);}
+  for(const k of Object.keys(navBtns))
+    navBtns[k].onclick=()=>sheets[k].classList.contains("open")?closeSheets():openSheet(k);
+  app.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeSheets);
+  /* Llave secreta: ventana emergente, ya no estorba en la interfaz.
+     Al crear el árbol se muestra una vez; después vive en el icono 🔑. */
+  function openKeyModal(first=false){
+    const root=$("#modalRoot");
+    root.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="Tu llave secreta">
+      <div class="sheet">
+        <div class="keyIcon">${ICON.key}</div>
+        <h2>${first?"🎉 ¡Tu árbol está creado, "+esc(tree.name)+"!":"Tu llave secreta"}</h2>
+        <div class="warn"><strong>Guarda este enlace secreto.</strong> Es tu llave para crear, editar y eliminar regalos. Sin él no podrás entrar a tu panel. No lo compartas con nadie. La encontrarás siempre en el icono de la llave, abajo.</div>
+        <p class="linkbox" style="margin-top:12px">${esc(myLink)}</p>
+        <div class="row"><button class="btn btn-gold" id="copyOwner" style="margin-top:10px">Copiar mi llave 🔑</button>
+        <a class="btn btn-green" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("🔑 Mi llave secreta de mi árbol (solo para mí): "+myLink)}">Guardármela por WhatsApp</a></div>
+        <button class="btn btn-ghost" id="keyClose">Entendido, cerrar</button>
+      </div></div>`;
+    const close=()=>{root.innerHTML="";};
+    $("#keyClose").onclick=close;
+    $("#copyOwner").onclick=e=>copyText(myLink,e.target);
+    root.querySelector(".modal").addEventListener("click",e=>{
+      if(e.target.classList.contains("modal"))close();});
+  }
+  $("#navKey").onclick=()=>openKeyModal();
+  if(isNew){openKeyModal(true);
+    const u=new URL(location.href);u.searchParams.delete("nuevo");
+    history.replaceState(null,"",u);}
   const listEl=$("#giftList");
   function renderList(gifts){
     tree.gifts=gifts;
+    const gc=$("#giftCount");if(gc)gc.textContent=gifts.length;
     setTree(tree.name,tree.color,gifts.map(g=>g.to),savedStyle);
     listEl.innerHTML=gifts.length?gifts.map(g=>`
       <div class="gift-item">
-        <div class="who">${OBJECTS[g.object]?.e||"🎁"} Para ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}
+        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}
           <small>${OBJECTS[g.object]?.n||""} · enlace secreto listo para enviar</small></div>
         <button class="mini" data-act="send" data-t="${g.token}">Enviar</button>
         <button class="mini" data-act="edit" data-t="${g.token}">Editar</button>
@@ -1139,8 +1226,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
       :`<p class="hint">Todavía no hay regalos. Crea el primero con el botón de abajo 👇</p>`;
   }
   renderList(tree.gifts);
-  if(isNew)$("#copyOwner").onclick=e=>copyText(myLink,e.target);
-  $("#shareCardBtn").onclick=()=>enterPhotoMode(tree.name);
+  $("#shareCardBtn").onclick=()=>{closeSheets();enterPhotoMode(tree.name);};
   $("#copyPublic").onclick=e=>copyText(publicTreeLink(treeId),e.target);
   const saveLook=async()=>{
     try{await api("/api/tree",{method:"PUT",
@@ -1156,7 +1242,9 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   });
   $("#styleGallery").addEventListener("click",e=>{
     const card=e.target.closest("[data-style]");
-    if(card)pickStyle(card.dataset.style,saveLook,"miarbol-owned-"+treeId);
+    if(card){closeSheets();
+      pickStyle(card.dataset.style,saveLook,"miarbol-owned-"+treeId,
+        {onBack:()=>openSheet("style")});}
   });
 
   /* Página exclusiva de crear/editar regalo: solo el regalo, nada más.
@@ -1166,7 +1254,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     const editing=gift?gift.token:null;
     let object=gift&&GALLERY_OBJECTS.includes(gift.object)?gift.object:"corazon";
     let photoData=gift?.photo||"";
-    document.body.classList.add("gift-editor");
+    closeSheets();document.body.classList.add("gift-editor");
     app.innerHTML=`
     <section class="card editorCard" id="formCard">
       <h2 id="formTitle">${gift?"Editar regalo para "+esc(gift.to):"🎁 Nuevo regalo"}</h2>
@@ -1278,7 +1366,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
          !confirm(gift?"¿Cancelar la edición? Los cambios sin guardar se perderán."
                       :"¿Cancelar este regalo? Lo que has escrito se perderá."))return;
       document.body.classList.remove("gift-editor");
-      await viewOwner(treeId,owner,isNew);
+      await viewOwner(treeId,owner,false);
     };
     $("#saveGift").onclick=async()=>{
       if(!validate())return;
@@ -1293,7 +1381,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
           :await api("/api/gift",{method:"POST",body:JSON.stringify(body)});
         document.body.classList.remove("gift-editor");
         // Crear -> verlo en tu árbol -> compartirlo.
-        await viewOwner(treeId,owner,isNew,{gift:d.gift,wasEditing:!!editing});
+        await viewOwner(treeId,owner,false,{gift:d.gift,wasEditing:!!editing});
       }catch(err){
         showFormErr(err.message);
         btn.disabled=false;btn.textContent=gift?"Guardar cambios 💾":"Crear regalo 🎁";
@@ -1302,6 +1390,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     };
   }
   $("#addGift").onclick=()=>openGiftEditor();
+  $("#navAdd").onclick=()=>openGiftEditor();
   listEl.addEventListener("click",async e=>{
     const b=e.target.closest("button");if(!b)return;
     const g=tree.gifts.find(x=>x.token===b.dataset.t);if(!g)return;
@@ -1327,7 +1416,7 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     const link=giftLink(saved.gift.token);
     $("#justSaved").innerHTML=`<section class="card" id="justSavedCard">
       <h2>${saved.wasEditing?"💾 Cambios guardados":"🎁 ¡Regalo creado!"}</h2>
-      <p class="hint">Ahí está, bajo tu árbol, con su etiqueta «Para ${esc(saved.gift.to)}» y su ${esc(OBJECTS[saved.gift.object]?.n||"objeto")} en 3D dentro de la carta. Ahora envíaselo solo a ${esc(saved.gift.to)}:</p>
+      <p class="hint">Ahí está, bajo tu árbol, con su etiqueta «${esc(saved.gift.to)}» y su ${esc(OBJECTS[saved.gift.object]?.n||"objeto")} en 3D dentro de la carta. Ahora envíaselo solo a ${esc(saved.gift.to)}:</p>
       <p class="linkbox" style="margin-top:12px">${esc(link)}</p>
       <div class="row"><button class="btn btn-gold" id="copyGift" style="margin-top:10px">Copiar enlace</button>
       <a class="btn btn-green" style="margin-top:10px" target="_blank" rel="noopener"

@@ -90,14 +90,34 @@ await page.screenshot({ path: "/tmp/arbol-home.png" });
 await page.fill("#name", "Prueba");
 await page.click('[data-c="multicolor"]');
 await page.click("#create");
-await page.waitForSelector("#addGift", { timeout: 15000 });
+await page.waitForSelector("#ownerNav", { timeout: 15000 });
 log(page.url().includes("llave="), "árbol creado con enlace secreto de dueño");
-log(await page.locator("#copyOwner").isVisible(), "aviso de guardar la llave visible");
+log(await page.locator("#copyOwner").isVisible() &&
+    (await page.locator(".modal").innerText()).includes("Guarda este enlace secreto"),
+  "al crear, emergente de guardar la llave visible una vez");
+log(await page.locator("#navKey").isVisible() && await page.locator("#navGifts").isVisible() &&
+    await page.locator("#navAdd").isVisible() && await page.locator("#navStyle").isVisible() &&
+    await page.locator("#navShare").isVisible(),
+  "navbar inferior con llave, regalos, + central, diseño y compartir");
+await page.click("#keyClose");
+log(await page.locator(".modal").count() === 0 &&
+    !(await page.locator("#giftSection").isVisible()) &&
+    !(await page.locator("#styleSection").isVisible()) &&
+    !(await page.locator("#shareSection").isVisible()) &&
+    await page.locator("#treeWrap").isVisible(),
+  "vista del dueño limpia: solo el árbol, sin bloques estorbando");
+// la llave vive en su icono
+await page.click("#navKey");
+await page.waitForSelector("#copyOwner", { timeout: 5000 });
+log((await page.locator(".modal").innerText()).includes("Tu llave secreta"),
+  "icono de llave abre la emergente con el enlace secreto");
+await page.click("#keyClose");
 
-// página exclusiva de crear regalo: nada más en pantalla
-await page.click("#addGift");
+// página exclusiva de crear regalo desde el + central: nada más en pantalla
+await page.click("#navAdd");
 await page.waitForSelector("#formCard", { timeout: 10000 });
 log(!(await page.locator("#treeWrap").isVisible()) &&
+    !(await page.locator("#ownerNav").isVisible()) &&
     await page.locator("#shareSection").count() === 0 &&
     await page.locator("#styleGallery").count() === 0 &&
     await page.locator("#giftList").count() === 0,
@@ -126,11 +146,16 @@ await page.waitForTimeout(400);
 log(await page.locator("#formCard").isVisible(), "cancelar pide confirmación y respeta el no");
 dialogAction = "accept";
 await page.click("#cancelGift");
-await page.waitForSelector("#addGift", { timeout: 10000 });
+await page.waitForSelector("#ownerNav", { timeout: 10000 });
 log(await page.locator("#treeWrap").isVisible() && await page.locator("#formCard").count() === 0,
   "cancelar confirmado vuelve al panel con su árbol");
 
-// crear regalo con foto
+// crear regalo con foto, desde la hoja de regalos del navbar
+await page.click("#navGifts");
+await page.waitForSelector("#addGift", { timeout: 5000 });
+log(await page.locator("#giftSection").isVisible() &&
+    (await page.locator("#giftSection").innerText()).includes("Regalos bajo tu árbol"),
+  "icono de regalo abre la hoja de regalos creados");
 await page.click("#addGift");
 await page.waitForSelector("#formCard", { timeout: 10000 });
 await page.fill("#to", "Persona Prueba");
@@ -164,11 +189,13 @@ log(await page.locator("#formCard").count() === 0 && await page.locator("#treeWr
   "al guardar sale de la página exclusiva y aterriza en el árbol");
 await page.screenshot({ path: "/tmp/arbol-panel.png" });
 
-// sección compartir: imagen vs enlace del árbol vs enlace de regalo
-const panelText = await page.locator("body").innerText();
+// sección compartir desde el navbar: imagen vs enlace del árbol vs enlace de regalo
+await page.click("#navShare");
+await page.waitForSelector("#shareSection.open", { timeout: 5000 });
+const panelText = await page.locator("#shareSection").innerText();
 log(panelText.includes("1. Imagen de mi árbol") && panelText.includes("2. Enlace de mi árbol") && panelText.includes("3. Enlace de cada regalo"),
   "compartir separado en imagen / enlace del árbol / enlace de regalo");
-const publicUrl = await page.locator(".linkbox").evaluateAll(els =>
+const publicUrl = await page.locator("#shareSection .linkbox").evaluateAll(els =>
   els.map(e => e.innerText.trim()).find(t => t.includes("arbol=") && !t.includes("llave=")) || "");
 log(publicUrl.includes("arbol=") && !publicUrl.includes("llave=") && !publicUrl.includes("regalo="),
   "enlace público del árbol sin llave ni regalo: " + publicUrl);
@@ -179,8 +206,11 @@ log(shareHrefs.length >= 2 && shareHrefs.every(h => !h.includes("llave=") && !h.
 // abrir regalo en sesión limpia
 const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const p2 = await ctx2.newPage(); await wire(p2);
-await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
-await p2.waitForSelector("#giftBox", { timeout: 15000 }).catch(() => {});
+for (let i = 0; i < 6; i++) { // KV puede tardar unos segundos en propagar
+  await p2.goto(toLocal(giftUrl), { waitUntil: "networkidle" });
+  if (await p2.locator("#giftBox").count()) break;
+  await p2.waitForTimeout(2500);
+}
 log(await p2.locator("#giftBox").isVisible(), "enlace de regalo abre en sesión limpia");
 await p2.click("#giftBox", { force: true });
 await p2.waitForSelector(".letter", { timeout: 10000 });
@@ -197,6 +227,7 @@ const letterFont = await p2.locator(".letter h2").evaluate(e => getComputedStyle
 log(letterFont.includes("Dancing Script"), "carta-pergamino con cursiva (" + letterFont + ")");
 await p2.screenshot({ path: "/tmp/arbol-carta.png" });
 log(await p2.getByText("Crea tu propio árbol con tus propios regalos").isVisible(), "botón viral visible");
+log(await p2.locator("#ownerNav").count() === 0, "carta de regalo sin navbar de dueño");
 
 // árbol público en sesión limpia: nombres sí, cartas no
 await p2.goto(toLocal(publicUrl), { waitUntil: "networkidle" });
@@ -204,6 +235,9 @@ const pubText = await p2.locator("body").innerText();
 log(pubText.includes("Persona Prueba") && pubText.includes("Busca tu nombre"), "árbol público muestra los nombres");
 log(!pubText.includes("Gracias por este año") && !pubText.includes("anécdota de prueba"), "árbol público NO muestra cartas");
 log(await p2.locator("#giftBox").count() === 0, "árbol público no permite abrir cajas");
+log(await p2.locator("#ownerNav").count() === 0 &&
+    await p2.getByText("Crea tu propio árbol con tus propios regalos").isVisible(),
+  "vista pública sin navbar y con crear tu propio árbol visible");
 await p2.screenshot({ path: "/tmp/arbol-publico.png" });
 
 // ejemplo
@@ -212,8 +246,10 @@ await p2.click("#giftBox", { force: true });
 await p2.waitForSelector(".letter");
 log((await p2.locator("body").innerText()).includes("REGALO DE EJEMPLO"), "regalo de ejemplo marcado");
 
-// editar
+// editar desde la hoja de regalos
 await page.bringToFront();
+await page.click("#navGifts");
+await page.waitForSelector('[data-act="edit"]', { timeout: 5000 });
 await page.click('[data-act="edit"]');
 await page.waitForSelector("#formCard", { timeout: 10000 });
 log(!(await page.locator("#treeWrap").isVisible()) &&
@@ -232,13 +268,19 @@ await p2.click("#giftBox", { force: true });
 await p2.waitForSelector(".letter");
 log((await p2.locator(".letter").innerText()).includes("Gracias editado"), "edición reflejada en el enlace");
 
-// estilo premium en el panel: previsualizar, cancelar sin guardar...
+// estilo premium desde el navbar: previsualizar, cancelar sin guardar...
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
+log(await page.locator("#styleGallery .style-card").count() === 8,
+  "icono de diseño abre la galería de estilos");
 await page.click('[data-style="lujo"]');
 await page.waitForSelector("#previewBar", { timeout: 10000 });
 await page.click("#previewBack");
 await page.waitForFunction(() => !document.querySelector("#previewBar"));
 log(await page.locator('[data-style="clasico"][aria-pressed="true"]').count() === 1,
   "cancelar la vista previa en el panel no guarda el premium");
+log(await page.locator("#styleSection.open").count() === 1,
+  "volver de la vista previa reabre la hoja de diseño");
 // ...y previsualizar, quedarse, pago simulado y guardado
 await page.click('[data-style="lujo"]');
 await page.waitForSelector("#previewKeep", { timeout: 10000 });
@@ -249,13 +291,21 @@ await page.waitForSelector("#payDone", { timeout: 10000 });
 await page.click("#payDone");
 await page.waitForTimeout(1200);
 await page.reload({ waitUntil: "networkidle" });
-await page.waitForSelector("#styleGallery", { timeout: 15000 });
+await page.waitForSelector("#ownerNav", { timeout: 15000 });
+log(await page.locator(".modal").count() === 0,
+  "al volver a tu árbol la emergente de la llave ya no estorba");
+await page.click("#navStyle");
+await page.waitForSelector("#styleSection.open", { timeout: 5000 });
 log(await page.locator('[data-style="lujo"][aria-pressed="true"]').count() === 1, "estilo premium guardado en el árbol");
 await page.screenshot({ path: "/tmp/arbol-lujo.png" });
 await page.click('[data-style="clasico"]');
 await page.waitForTimeout(800);
+log(await page.locator("#styleSection.open").count() === 0,
+  "elegir estilo cierra la hoja y deja ver el árbol");
 
-// foto real del árbol: modo cámara, encuadre y captura (descarga en headless)
+// foto real del árbol desde compartir: modo cámara, encuadre y captura
+await page.click("#navShare");
+await page.waitForSelector("#shareCardBtn", { timeout: 5000 });
 await page.click("#shareCardBtn");
 await page.waitForSelector("#photoBar", { timeout: 10000 });
 log(await page.evaluate(() => window.__photoMode()), "modo cámara abierto sobre el árbol real");
@@ -291,7 +341,9 @@ log(bottomBright.w === 1080 && bottomBright.h === 1920 && bottomBright.n < 6000,
 log(bottomBright.green > 20000,
   "la foto es el árbol 3D real con sus regalos (píxeles de copa: " + bottomBright.green + ")");
 
-// eliminar
+// eliminar desde la hoja de regalos
+await page.click("#navGifts");
+await page.waitForSelector('[data-act="del"]', { timeout: 5000 });
 await page.click('[data-act="del"]');
 await page.waitForFunction(() => document.querySelector("#giftList").innerText.includes("Todavía no hay regalos"), null, { timeout: 15000 });
 log(true, "regalo eliminado del panel");
