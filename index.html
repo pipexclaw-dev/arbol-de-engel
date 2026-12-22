@@ -42,7 +42,9 @@
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   background:radial-gradient(130% 80% at 50% 0%,var(--bg2),var(--bg) 72%);
   color:var(--ink);min-height:100dvh;transition:background .6s}
-main{position:relative;z-index:2;max-width:560px;margin:0 auto;padding:20px 16px 48px}
+/* Primera línea superior reservada para los botones de música; respiro
+   y luego el título, sin solapes en móvil (captura de ENGEL 22/12). */
+main{position:relative;z-index:2;max-width:560px;margin:0 auto;padding:66px 16px 48px}
 h1{font-family:var(--serif);font-size:2.15rem;font-weight:700;margin:.15em 0 .05em;
   text-align:center;line-height:1.12;color:var(--gold2);
   text-shadow:0 2px 24px #e8b64c55}
@@ -54,17 +56,17 @@ h1{font-family:var(--serif);font-size:2.15rem;font-weight:700;margin:.15em 0 .05
 .ribbon::before,.ribbon::after{content:"";position:absolute;top:4px;border-style:solid}
 .ribbon::before{left:-16px;border-width:11px 16px 11px 0;border-color:transparent #b98c46 transparent transparent}
 .ribbon::after{right:-16px;border-width:11px 0 11px 16px;border-color:transparent transparent transparent #b98c46}
-#treeWrap{position:relative;margin:2px auto 0;width:min(96vw,520px);height:min(60dvh,540px)}
+#treeWrap{position:relative;margin:2px auto 0;width:min(96vw,520px);height:min(67dvh,600px)}
 /* Modo edición (Diseño) y modo foto: el árbol ocupa TODO el fondo,
    ancho y alto enteros, protagonista total. Los controles flotan
    compactos abajo, con iconos, sin taparlo. */
 body.photo-open #treeWrap{position:fixed;inset:0;
   width:100dvw;height:100dvh;margin:0;z-index:1}
 body.photo-open .ribbon,body.photo-open .sub{display:none}
-body.photo-open h1{position:fixed;top:8px;left:0;right:0;
+body.photo-open h1{position:fixed;top:58px;left:0;right:0;
   z-index:3;font-size:1.3rem;margin:0;pointer-events:none}
 /* Diseño NO hace zoom: el árbol se queda tal cual estaba. */
-body.photo-open .dragHint{bottom:auto;top:52px}
+body.photo-open .dragHint{bottom:auto;top:100px}
 body.style-sheet-open #justSaved,body.photo-open #justSaved{display:none}
 /* Hoja de diseño mínima: una barra compacta abajo, iconos y miniaturas */
 #styleSection.open{padding:8px 12px 10px;max-height:44dvh;border-radius:20px}
@@ -126,7 +128,7 @@ body.style-sheet-open #justSaved,body.photo-open #justSaved{display:none}
 #styleSection .previewInline .btn{padding:8px 6px;margin-top:6px;font-size:.9rem}
 /* Escritorio PC: árbol grande protagonista, interfaz centrada */
 @media(min-width:900px){
-  main{max-width:1180px;padding:26px 24px 64px}
+  main{max-width:1180px;padding:66px 24px 64px}
   h1{font-size:3rem}
   #treeWrap{width:min(94vw,940px);height:min(74dvh,800px)}
   #app{max-width:660px;margin:0 auto}
@@ -291,7 +293,7 @@ textarea{min-height:84px;resize:vertical}
   border:1.5px solid #e8b64c88;background:#0b1e36e8;box-shadow:0 8px 20px #0009}
 #musicBtn[aria-pressed=true]{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#4a2f00}
 body.gift-editor #musicBtn{display:none}
-#musicHint{position:fixed;top:58px;right:12px;z-index:45;padding:7px 12px;border-radius:999px;
+#musicHint{position:fixed;top:12px;left:12px;z-index:45;padding:8px 12px;border-radius:999px;
   background:#0b1e36e6;border:1.5px solid #e8b64c88;color:var(--gold2);font-size:.85rem;font-weight:700;
   pointer-events:none;animation:musicPulse 1.6s ease-in-out infinite}
 #musicHint.hidden{display:none}
@@ -663,9 +665,9 @@ if(renderer){
     world.rotation.y=rotY;
     // Encuadre entero sea cual sea el aspecto: en pantalla completa
     // vertical la cámara se aleja para que no se recorten las cajitas.
-    const fit=Math.max(1,Math.min(1.95,0.95/Math.max(camera.aspect,.3)));
-    camera.position.set(0,3.2+camLift,11.8*fit/camZoom);
-    camera.lookAt(0,2.35+camLift*0.55,0);
+    const fit=Math.max(1,Math.min(1.95,0.80/Math.max(camera.aspect,.3)));
+    camera.position.set(0,3.0+camLift,11.8*fit/camZoom);
+    camera.lookAt(0,2.1+camLift*0.55,0);
     if(highlightHalo&&!reduced){
       const p=1+Math.sin(now/420)*0.14;highlightHalo.scale.set(p,p,1);
       highlightHalo.material.emissiveIntensity=1.5+Math.sin(now/420)*0.8;
