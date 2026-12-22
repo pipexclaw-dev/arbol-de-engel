@@ -138,20 +138,33 @@ const sampleNames = await page.evaluate(() => window.__giftNames());
 log(["Papá", "Mamá", "Hermana", "Tía"].every(n => sampleNames.includes(n)),
   "etiquetas familiares de muestra: " + sampleNames.join(", "));
 await page.screenshot({ path: "/tmp/arbol-landing.png" });
-// música: botón claro, nada suena solo al cargar; activar y silenciar
-log(await page.locator("#musicBtn").isVisible() &&
-    await page.evaluate(() => !window.__musicPlaying() && !window.__musicOn()),
-  "música: botón visible y sin autoplay con sonido al cargar");
-await page.click("#musicBtn");
+// música automática al abrir: autoplay si el navegador deja y, si lo
+// bloquea, arranca al primer toque sin buscar el botón. Silenciar se
+// recuerda y al recargar no vuelve sola.
+log(await page.locator("#musicBtn").isVisible(), "música: botón visible");
+await page.waitForTimeout(1200);
+if (!await page.evaluate(() => window.__musicPlaying()))
+  await page.mouse.click(30, 30); // primer toque en cualquier parte
 await page.waitForFunction(() => window.__musicOn() && window.__musicPlaying(),
   null, { timeout: 15000 });
 log((await page.locator("#musicBtn").innerText()).includes("Música") &&
     await page.locator("#musicBtn").getAttribute("aria-pressed") === "true",
-  "música: el botón la activa y suena");
+  "música: suena automática al abrir (o al primer toque si el navegador la bloquea)");
 await page.click("#musicBtn");
 await page.waitForFunction(() => !window.__musicOn() && !window.__musicPlaying(),
   null, { timeout: 10000 });
 log(true, "música: el botón la silencia");
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForTimeout(1200);
+log(await page.evaluate(() => !window.__musicPlaying()),
+  "música: si la silenció, al recargar no vuelve sola");
+await page.click("#musicBtn");
+await page.waitForFunction(() => window.__musicOn() && window.__musicPlaying(),
+  null, { timeout: 15000 });
+await page.click("#musicBtn");
+await page.waitForFunction(() => !window.__musicOn() && !window.__musicPlaying(),
+  null, { timeout: 10000 });
+log(true, "música: el botón la vuelve a activar y silenciar");
 // tocar una cajita de muestra abre su regalo de ejemplo
 await tapGiftBox(page, 0); // Papá
 await page.waitForSelector("#sampleBox .letter", { timeout: 10000 });
@@ -340,6 +353,12 @@ await page.click("#saveGift");
 await page.waitForSelector("#justSavedCard #copyGift", { timeout: 15000 });
 log((await page.evaluate(() => window.__giftNames())).includes("Tercera Persona"),
   "tercer regalo visible en el árbol del dueño");
+// la ventana «Regalo creado» se oculta al tocar otro lado de la pantalla
+await page.evaluate(() => scrollTo(0, 0));
+await page.mouse.click(24, 24);
+await page.waitForTimeout(300);
+log(await page.locator("#justSavedCard").count() === 0,
+  "ventana Regalo creado se oculta al tocar fuera de ella");
 
 // sección compartir desde el navbar: imagen vs enlace del árbol vs enlace de regalo
 await page.click("#navShare");
@@ -1065,14 +1084,18 @@ log((await p2.locator("body").innerText()).includes("no existe o fue eliminado")
   await ph.goto(LOCAL + "/", { waitUntil: "networkidle" });
   const homeTxt = await ph.locator("body").innerText();
   log(homeTxt.includes("Un mensaje puede cambiarlo todo.") &&
-      homeTxt.includes("Abraza en palabras a los tuyos, a quienes estuvieron ahí y a los que hoy están lejos.") &&
+      homeTxt.includes("Abraza con palabras a los tuyos, a quienes estuvieron ahí y a los que hoy están lejos.") &&
       homeTxt.includes("Crear mi árbol"),
     "home: titular y subtítulo emotivos con botón Crear mi árbol");
   const html = indexHtml.toString();
-  log(html.includes("🎄🌟 *Hola ${g.to}* 🌟🎄") &&
-      html.includes("Te he dejado un regalo en mi árbol para mis seres queridos 🕯️🎁") &&
+  log(html.includes("🎄⭐ *Hola ${g.to}* ⭐🎄") &&
+      html.includes("Te he dejado un regalo en mi árbol para mis seres queridos ✨🎁") &&
       html.includes("💝 Descúbrelo aquí:"),
-    "plantilla de compartir regalo exacta de ENGEL en el código");
+    "plantilla de compartir regalo de ENGEL con iconos que se ven en WhatsApp");
+  log(html.includes('property="og:image" content="https://miarbol.pages.dev/og.png"') &&
+      html.includes('property="og:image:width" content="1200"') &&
+      !html.includes("noindex"),
+    "vista previa del enlace: og:image absoluta completa y sin noindex que la bloquee");
   await ph.close();
 
   const noKey = await fetch(LOCAL + "/api/admin");

@@ -154,7 +154,9 @@ del repo) y las pruebas pasaron a ser solo locales.
   `KV` apunta al namespace de arriba.
 - Límites antiabuso: máximo 30 regalos por árbol, foto reducida en el
   cliente (~1200 px, objetivo <300 KB, tope servidor ~450 KB en base64) y
-  textos con límite. Sin indexar en buscadores (`_headers` + meta robots).
+  textos con límite. Sin `noindex`: bloqueaba la imagen previa (Open
+  Graph) al compartir el enlace; los enlaces de regalo siguen siendo
+  secretos e inseguibles.
 
 ## Pruebas: nunca contra producción
 
@@ -166,6 +168,12 @@ El e2e corre **en local**: sirve la página y `admin.html`, ejecuta la API
 real con un KV en memoria y clave admin de prueba, en Chromium móvil y
 escritorio. Rechaza `BASE_URL` a propósito. Producción solo se comprueba
 con GET de lectura (landing, ejemplo, `/admin` sin clave = 401).
+
+**Modo rápido (aprobado por ENGEL el 2026-12-22):** los cambios
+pequeños se verifican solo con pruebas del área tocada + humo general
+(crear árbol/regalo, navegación, admin), no con la batería completa.
+La batería completa (`tests/e2e-local.mjs`, 160+ comprobaciones) queda
+para cambios grandes o la pasada de fin de día.
 
 ## Copia de seguridad
 

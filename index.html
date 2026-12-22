@@ -5,15 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mi árbol — regalos de Navidad para tus seres queridos</title>
 <meta name="description" content="Crea tu árbol de Navidad virtual en 3D, deja regalos-carta bajo él para tus seres queridos y envía a cada persona su enlace secreto. Gratis.">
-<meta name="robots" content="noindex, nofollow">
 <meta property="og:title" content="🎄 Te han dejado un regalo bajo el árbol">
 <meta property="og:description" content="Abre tu caja: una carta de Navidad hecha para ti. Y crea tu propio árbol con tus propios regalos.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://miarbol.pages.dev/">
 <meta property="og:image" content="https://miarbol.pages.dev/og.png">
+<meta property="og:image:secure_url" content="https://miarbol.pages.dev/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Un árbol de Navidad con lucecitas y el mensaje: te han dejado un regalo bajo el árbol">
+<meta property="og:site_name" content="Mi árbol">
+<meta property="og:locale" content="es_ES">
 <link rel="canonical" href="https://miarbol.pages.dev/">
 <script>if(location.hostname==="arbol-muse-engel.pages.dev")location.replace("https://miarbol.pages.dev"+location.pathname+location.search+location.hash);</script>
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="🎄 Te han dejado un regalo bajo el árbol">
+<meta name="twitter:description" content="Abre tu caja: una carta de Navidad hecha para ti. Y crea tu propio árbol con tus propios regalos.">
+<meta name="twitter:image" content="https://miarbol.pages.dev/og.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
 <style>
 @font-face{font-family:"Dancing Script";src:url("vendor/fonts/dancing-script-600.woff2") format("woff2");
@@ -215,21 +224,21 @@ textarea{min-height:84px;resize:vertical}
 #tapStatus{min-height:1.5em;font-weight:700}
 /* Carta-pergamino: papel envejecido con manchas, doble filete dorado,
    cursiva preciosa para saludos/firma y serif de carta para el mensaje. */
-.letter{position:relative;color:#4a2f18;margin:18px 0;padding:34px 26px 78px;
+.letter{position:relative;color:#3a2210;margin:18px 0;padding:34px 26px 78px;
   border-radius:6px 22px 8px 26px/26px 8px 22px 6px;
   background:
-    radial-gradient(220px 150px at 12% 8%,#d9a85c33,transparent 70%),
-    radial-gradient(260px 180px at 88% 92%,#b97e3530,transparent 70%),
-    radial-gradient(140px 100px at 82% 14%,#c98f3f26,transparent 70%),
-    repeating-linear-gradient(0deg,#00000008 0 1px,transparent 1px 5px),
-    linear-gradient(175deg,#f7e7c3,#f1dcb0 45%,#ecd3a0 78%,#f4e2ba);
+    radial-gradient(220px 150px at 12% 8%,#e8c98a26,transparent 70%),
+    radial-gradient(260px 180px at 88% 92%,#d9a85c22,transparent 70%),
+    radial-gradient(140px 100px at 82% 14%,#e8c98a1f,transparent 70%),
+    repeating-linear-gradient(0deg,#00000005 0 1px,transparent 1px 5px),
+    linear-gradient(175deg,#fff8e2,#fdf0cd 45%,#fae8bd 78%,#fff4d8);
   box-shadow:inset 0 0 0 2px #b98c4655,inset 0 0 0 7px #f7e7c3,inset 0 0 0 9px #b98c4680,
-    inset 0 0 46px #a97a3540,0 22px 46px #000a}
+    inset 0 0 34px #c99a4d2e,0 22px 46px #000a}
 .letter h2{margin:.05em 0 .25em;text-align:center;
   font-family:"Dancing Script","Segoe Script",cursive;font-weight:600;
   font-size:2.35rem;line-height:1.15;color:#6b3a12}
-.letter p{font-family:"Cormorant Garamond",Georgia,serif;font-size:1.32rem;font-weight:500;
-  line-height:1.58;white-space:pre-wrap;margin:.55em 0}
+.letter p{font-family:"Dancing Script","Segoe Script",cursive;font-size:1.62rem;font-weight:600;
+  line-height:1.42;white-space:pre-wrap;margin:.5em 0;color:#3a2210}
 .letter .from{text-align:right;margin-top:18px;
   font-family:"Dancing Script","Segoe Script",cursive;font-size:1.9rem;color:#6b3a12}
 .letter .seal{position:absolute;right:22px;bottom:20px;width:52px;height:52px;border-radius:50%;
@@ -243,8 +252,8 @@ textarea{min-height:84px;resize:vertical}
   font-size:1.95rem;color:#6b3a12;margin:0}
 .symbolBlock .objName{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;
   font-size:1.3rem;margin:2px 0 0}
-.symbolBlock .objMean{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;
-  font-size:1.22rem;color:#7a5326;margin:2px 0 0}
+.symbolBlock .objMean{font-family:"Dancing Script","Segoe Script",cursive;font-weight:600;
+  font-size:1.45rem;color:#6b4218;margin:2px 0 0}
 #obj3d{width:200px;height:200px;margin:0 auto;display:block}
 .letterPhoto{margin:24px 4px 6px;background:#fffdf6;padding:10px 10px 34px;
   transform:rotate(-1.6deg);box-shadow:0 12px 26px #6b4a1e55;border-radius:3px}
@@ -267,7 +276,7 @@ textarea{min-height:84px;resize:vertical}
 #previewBar .barTitle{font-weight:800;text-align:center;margin:0 0 4px}
 #previewBar .hint{color:#c9d8ea;text-align:center}
 #previewBar .btn{margin-top:10px}
-/* Música de fondo: botón claro arriba a la derecha, sin autoplay */
+/* Música de fondo: botón claro arriba a la derecha; suena al abrir */
 #musicBtn{position:fixed;top:12px;right:12px;z-index:45;display:flex;align-items:center;gap:6px;
   padding:8px 14px;border-radius:999px;cursor:pointer;font-family:inherit;
   font-size:.85rem;font-weight:800;color:var(--gold2);
@@ -1515,9 +1524,9 @@ const app=$("#app");
 const giftLink=t=>location.origin+location.pathname+"?regalo="+t;
 /* Mensaje al compartir el enlace de un regalo: plantilla de ENGEL,
    con el nombre de la persona y su enlace. WhatsApp/compartir/copiar. */
-const giftShareText=(g,link)=>`🎄🌟 *Hola ${g.to}* 🌟🎄
+const giftShareText=(g,link)=>`🎄⭐ *Hola ${g.to}* ⭐🎄
 
-En estas fechas quería tener un detalle contigo. Te he dejado un regalo en mi árbol para mis seres queridos 🕯️🎁
+En estas fechas quería tener un detalle contigo. Te he dejado un regalo en mi árbol para mis seres queridos ✨🎁
 
 💝 Descúbrelo aquí:
 ${link}`;
@@ -1599,10 +1608,11 @@ function colorsHTML(selected,compact=false){
 
 
 /* ---------- Música de fondo: «Felices Faltan» de ENGEL ----------
-   Sin autoplay con sonido: arranca al primer toque en la página o con
-   su botón 🎵; el botón silencia y la elección se recuerda. La misma
-   canción va de fondo en el vídeo grabado. preload=none: el mp3
-   (96 kbps, ~2,1 MB) solo se descarga al activarla. */
+   Automática al abrir la raíz o un enlace de regalo: se intenta al
+   cargar y, si el navegador bloquea el sonido sin interacción,
+   arranca al primer toque en cualquier parte. El botón 🎵 silencia
+   y la elección se recuerda (si la silenció, no vuelve sola). La
+   misma canción va de fondo en el vídeo grabado. */
 const musicAudio=new Audio("musica.mp3");
 musicAudio.loop=true;musicAudio.preload="none";musicAudio.volume=.85;
 let musicOn=false,musicTouched=false;
@@ -1630,9 +1640,11 @@ async function setMusic(on,remember=true){
   if(remember)try{localStorage.setItem("miarbol-musica",on?"on":"off");}catch{}
   paintMusicBtn();
   if(on){
-    const ctx=ensureAudioGraph();
-    if(ctx)await ctx.resume().catch(()=>{});
-    musicGain&&musicGain.gain.setTargetAtTime(1,audioCtx.currentTime,.1);
+    // Sin crear el grafo de audio aquí: con el contexto suspendido por
+    // autoplay el elemento sonaría en silencio. El grafo se crea al
+    // grabar el vídeo, ya con interacción del usuario.
+    if(audioCtx){await audioCtx.resume().catch(()=>{});
+      musicGain&&musicGain.gain.setTargetAtTime(1,audioCtx.currentTime,.1);}
     await musicAudio.play().catch(()=>{musicOn=false;paintMusicBtn();});
   }else{
     musicAudio.pause();
@@ -1641,14 +1653,17 @@ async function setMusic(on,remember=true){
 $("#musicBtn").addEventListener("click",e=>{
   e.stopPropagation();musicTouched=true;setMusic(!musicOn);
 });
-/* Primer toque en cualquier sitio = arranca (salvo que la silenciaras
-   antes: tu elección manda). Nunca suena sola al cargar. */
+/* Si el navegador bloqueó el autoplay, el primer toque en cualquier
+   sitio la arranca (salvo que la silenciaras antes: tu elección manda). */
 document.addEventListener("pointerdown",e=>{
   if(musicTouched||e.target.closest("#musicBtn"))return;musicTouched=true;
   let pref=null;try{pref=localStorage.getItem("miarbol-musica");}catch{}
   if(pref!=="off"&&!musicOn)setMusic(true,false);
 },{capture:true});
 paintMusicBtn();
+/* Automática al abrir: raíz, árbol o enlace de regalo. */
+{let pref=null;try{pref=localStorage.getItem("miarbol-musica");}catch{}
+ if(pref!=="off")setMusic(true,false);}
 
 /* ---------- Foto real de tu árbol (modo cámara) ----------
    Nada de árbol genérico dibujado: se captura el canvas 3D real, con
@@ -1970,7 +1985,7 @@ function viewHome(){
   <div id="sampleBox" class="hidden"></div>
   <section class="card" style="text-align:center">
     <h2 style="font-family:var(--serif);font-size:1.65rem;line-height:1.2;color:var(--gold2)">Un mensaje puede cambiarlo todo.</h2>
-    <p class="hint" style="font-size:1.02rem">Abraza en palabras a los tuyos, a quienes estuvieron ahí y a los que hoy están lejos.</p>
+    <p class="hint" style="font-size:1.02rem">Abraza con palabras a los tuyos, a quienes estuvieron ahí y a los que hoy están lejos.</p>
     <label for="name" style="text-align:left">Tu nombre</label>
     <input type="text" id="name" maxlength="40" placeholder="Ej.: María" autocomplete="name">
     <button class="btn btn-gold" id="create">Crear mi árbol 🎁</button>
@@ -2096,7 +2111,9 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     const ol=$("#ownerLetter");
     if(ol){ol.classList.add("hidden");ol.innerHTML="";}
   }
+  function hideJustSaved(){const j=$("#justSaved");if(j)j.innerHTML="";}
   function openSheet(name){
+    hideJustSaved(); // la ventana de regalo creado no se queda pegada
     if(name)closeOverlays(); // solo una ventana abierta a la vez
     if(name!=="style")cancelPreview(); // salir de Diseño = diseño real
     for(const k of Object.keys(sheets)){
@@ -2132,7 +2149,13 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     root.querySelector(".modal").addEventListener("click",e=>{
       if(e.target.classList.contains("modal"))close();});
   }
-  $("#navKey").onclick=()=>{closeSheets();closeOverlays();openKeyModal();};
+  $("#navKey").onclick=()=>{hideJustSaved();closeSheets();closeOverlays();openKeyModal();};
+  /* Tocar cualquier otro lado de la pantalla oculta «Regalo creado» */
+  if(!window.__justSavedHook){window.__justSavedHook=true;
+    document.addEventListener("pointerdown",e=>{
+      const j=document.querySelector("#justSaved");
+      if(j&&j.innerHTML&&!e.target.closest("#justSaved"))j.innerHTML="";
+    },{capture:true});}
   /* Inicio: cierra ventanas, menús y hojas; vista limpia del árbol */
   $("#navHome").onclick=()=>{
     closeSheets(); // también restaura el diseño real si previsualizabas
