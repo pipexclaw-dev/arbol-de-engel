@@ -708,6 +708,10 @@ if(renderer){
   canvas.addEventListener("pointercancel",endDrag);
   (function loop(now){
     requestAnimationFrame(loop);
+    // Capturando foto/vídeo manda el bucle de captura: si este también
+    // renderiza, en el móvil se renderiza dos veces por fotograma, los
+    // fps se hunden y el vídeo sale cortísimo (ver shareTreeVideo).
+    if(window.__capturing)return;
     if(!dragging&&!(photoMode&&photoPaused)){
       rotY+=velY;velY*=0.94;
       if(!reduced&&!photoMode&&now-lastInteract>2800)rotY+=0.0035; // giro suave en reposo (nunca en foto)
@@ -1984,8 +1988,13 @@ async function shareTreeVideo(name){
   document.body.appendChild(recOv);
   const x=c.getContext("2d"),W=540,H=570;
   setupCapture(W,H);
-  const stream=c.captureStream(0);
-  const track=stream.getVideoTracks()[0];
+  /* FPS FIJO, no captureStream(0)+requestFrame: en el móvil el render
+     va a pocos fps y el codificador MP4 de Android cuenta los
+     fotogramas recibidos a 30 fps fijos, así que 20 s de grabación
+     salían como un vídeo de ~3 s. Con captureStream(30) el navegador
+     muestrea el canvas 30 veces por segundo (duplicando fotograma si
+     el render va lento) y la duración del archivo es la real. */
+  const stream=c.captureStream(30);
   /* La canción de fondo también en el vídeo: AudioContext +
      MediaStreamDestination sobre el mismo elemento de audio, con
      fundido de entrada y salida en los ~20 s. Si el audio falla, el
@@ -2008,13 +2017,22 @@ async function shareTreeVideo(name){
       g.setValueAtTime(1,t+17.5);g.linearRampToValueAtTime(0,t+19.8);
     }
   }catch(e){musicDest=null;}
-  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000,
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,
     audioBitsPerSecond:128000});
   const chunks=[];
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   const stopped=new Promise(r=>{rec.onstop=r;});
-  const startRot=rotY,dur=20000,turns=2,t0=performance.now();
-  rec.start(250);
+  const startRot=rotY,dur=20000,turns=2;
+  let frames=0;
+  const drawFrame=()=>{
+    world.rotation.y=rotY; // el bucle principal está parado capturando
+    renderer.render(scene,camera);
+    drawTreeCard(x,540,960,name,225,H);
+    frames++;
+  };
+  drawFrame(); // primer fotograma listo antes de arrancar el grabador
+  const t0=performance.now();
+  rec.start(); // sin timeslice: con trozos, Chrome deja la duración sin escribir
   await new Promise(done=>{
     (function frame(now){
       const t=Math.min((now-t0)/dur,1);
@@ -2023,12 +2041,13 @@ async function shareTreeVideo(name){
       const rf=$("#recFill"),rs=$("#recSecs");
       if(rf)rf.style.width=(t*100)+"%";
       if(rs)rs.textContent=Math.max(0,Math.ceil(20*(1-t)));
-      renderer.render(scene,camera);
-      drawTreeCard(x,540,960,name,225,H);
-      if(track.requestFrame)track.requestFrame(); // fotograma sí o sí
+      drawFrame();
       if(t<1)requestAnimationFrame(frame);else done();
     })(t0);
   });
+  // Mantén el último fotograma un instante: captureStream(30) lo sigue
+  // muestreando y el archivo cierra en ~20 s, no en el último giro.
+  await new Promise(r=>setTimeout(r,350));
   rec.stop();await stopped;recOv.remove();
   if(musicDest){try{musicGain.disconnect(musicDest);}catch{}}
   if(audioCtx&&musicGain){const t=audioCtx.currentTime;
@@ -2039,7 +2058,8 @@ async function shareTreeVideo(name){
   rotY=startRot;velY=0;restoreCapture();
   const type=mime.split(";")[0],ext=type.includes("mp4")?"mp4":"webm";
   const blob=new Blob(chunks,{type});
-  window.__lastVideo={type,size:blob.size,duration:dur,turns,
+  window.__lastVideo={type,size:blob.size,duration:dur,turns,frames,
+    renderFps:Math.round(frames/(dur/1000)),
     hasAudio:stream.getAudioTracks().length>0};
   videoState="done";
   await shareFile(new File([blob],"mi-arbol."+ext,{type}),name,"Vídeo");

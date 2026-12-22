@@ -973,7 +973,9 @@ try {
 log(videoInfo && videoInfo.duration === 20000 && videoInfo.turns === 2 &&
     videoWall >= 19 && videoDur >= 18,
   "vídeo de ~20 s y 2 giros: archivo " + videoDur.toFixed(1) +
-  " s, grabación " + videoWall.toFixed(1) + " s");
+  " s, grabación " + videoWall.toFixed(1) + " s, render " +
+  (videoInfo && videoInfo.renderFps) + " fps (captureStream(30) muestrea " +
+  "a 30 fps fijos: en móvil lento el archivo ya no sale de ~3 s)");
 let videoStreams = "";
 try {
   videoStreams = execSync(
