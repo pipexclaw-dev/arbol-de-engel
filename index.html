@@ -542,7 +542,7 @@ const BACKGROUNDS={
   belen:{n:"Desierto de Belén",e:"🌴"},
   foto:{n:"Subir foto",e:"🖼️"},
 };
-let curStyle="clasico",curColor="dorado",giftNames=[];
+let curStyle="clasico",curColor="dorado",giftNames=[],giftOpened=[];
 let curBackground="minimal",savedBackground="minimal",previewBackground=null;
 let curBackgroundPhoto="",savedBackgroundPhoto="";
 let curOwnerPhoto="",savedOwnerPhoto="",previewOwnerPhoto=false;
@@ -571,6 +571,7 @@ window.__previewStyle=()=>previewStyle;
 window.__curStyle=()=>curStyle;
 window.__savedStyle=()=>savedStyle;
 window.__giftNames=()=>giftNames.slice();
+window.__giftOpened=()=>giftOpened.slice();
 window.__background=()=>curBackground;
 window.__savedBackground=()=>savedBackground;
 window.__previewBackground=()=>previewBackground;
@@ -703,7 +704,22 @@ function tagSprite(name){
   sp.scale.set(1.55,0.52,1);
   return sp;
 }
-function giftBox(color,name){
+function openedBadge(opened){
+  // Solo en la vista del dueño: 👀 ya lo abrió / ⏳ aún sin abrir,
+  // en la esquina de la etiqueta, sin tapar el nombre.
+  const c=document.createElement("canvas");c.width=c.height=160;
+  const x=c.getContext("2d");
+  x.fillStyle=opened?"#1d7a4f":"#3d4b63";
+  x.strokeStyle=opened?"#7be3ae":"#aebbd2";x.lineWidth=7;
+  x.beginPath();x.arc(80,80,68,0,Math.PI*2);x.fill();x.stroke();
+  x.font="76px serif";x.textAlign="center";x.textBaseline="middle";
+  x.fillText(opened?"👀":"⏳",80,86);
+  const tex=new THREE.CanvasTexture(c);tex.anisotropy=4;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  sp.scale.set(.44,.44,1);
+  return sp;
+}
+function giftBox(color,name,opened){
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.BoxGeometry(.78,.62,.78),styleMat(color));
   body.position.y=.31;g.add(body);
@@ -716,7 +732,9 @@ function giftBox(color,name){
     const loop=new THREE.Mesh(new THREE.TorusGeometry(.15,.05,8,18),rib);
     loop.position.set(s*.16,.84,0);loop.rotation.z=s*.7;loop.scale.y=.62;g.add(loop);
   }
-  if(name){const tag=tagSprite(name);tag.position.set(0,1.18,0);g.add(tag);}
+  if(name){const tag=tagSprite(name);tag.position.set(0,1.18,0);g.add(tag);
+    if(opened!==undefined&&opened!==null){
+      const badge=openedBadge(!!opened);badge.position.set(.72,1.46,0);g.add(badge);}}
   return g;
 }
 /* ---------- Fondos de escena + cuadro del dueño ----------
@@ -980,7 +998,8 @@ function buildTree(){
     // solo en la captura (selectivo, no todo o nada).
     const showLabel=names.length&&!(photoMode&&photoHiddenNames.has(i));
     if(showLabel)labelCount++;
-    const box=giftBox(s.boxes[i%s.boxes.length],showLabel?name:null);
+    const box=giftBox(s.boxes[i%s.boxes.length],showLabel?name:null,
+      showLabel&&!photoMode&&giftOpened.length===names.length?giftOpened[i]:null);
     box.userData.giftIndex=i;
     // Zona de toque generosa e invisible: tocar la caja (o su etiqueta) cuenta
     const hit=new THREE.Mesh(new THREE.BoxGeometry(1.25,1.7,1.25),
@@ -1013,7 +1032,7 @@ function buildTree(){
   window.__snowOld=snowPts;
   scene.add(snowPts);
 }
-function setTree(name,color,names,style,look){
+function setTree(name,color,names,style,look,opened){
   // Sin nombre = árbol genérico de muestra (landing/ejemplo): título
   // universal, sin nombre personal. Con nombre, el árbol de cada quien.
   $("#title").textContent=name?"El árbol de "+name:"Mi Árbol de Navidad";
@@ -1031,6 +1050,7 @@ function setTree(name,color,names,style,look){
     if(!previewOwnerPhoto)curOwnerPhoto=savedOwnerPhoto;
   }
   giftNames=names||[];
+  giftOpened=Array.isArray(opened)?opened:[];
   buildTree();
 }
 /* Girar el árbol hasta dejar una cajita de frente, con su etiqueta visible */
@@ -2018,7 +2038,8 @@ async function viewOwner(treeId,owner,isNew,saved=null){
   try{JSON.parse(localStorage.getItem("miarbol-owned-"+treeId)||"[]")
     .forEach(id=>ownedStyles.add(id));}catch{}
   setTree(tree.name,tree.color,
-    tree.gifts.map(g=>g.hideName?"Para ti":g.to),tree.style,tree);
+    tree.gifts.map(g=>g.hideName?"Para ti":g.to),tree.style,tree,
+    tree.gifts.map(g=>!!g.openedAt));
   document.body.classList.add("owner");
   const myLink=ownerLink(treeId,owner);
   const ICON={
@@ -2151,15 +2172,18 @@ async function viewOwner(treeId,owner,isNew,saved=null){
     const u=new URL(location.href);u.searchParams.delete("nuevo");
     history.replaceState(null,"",u);}
   const listEl=$("#giftList");
+  const fmtOpened=ts=>new Date(ts).toLocaleString("es-ES",
+    {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
   function renderList(gifts){
     tree.gifts=gifts;
     const gc=$("#giftCount");if(gc)gc.textContent=gifts.length;
     setTree(tree.name,tree.color,
-      gifts.map(g=>g.hideName?"Para ti":g.to),savedStyle,tree);
+      gifts.map(g=>g.hideName?"Para ti":g.to),savedStyle,tree,
+      gifts.map(g=>!!g.openedAt));
     listEl.innerHTML=gifts.length?gifts.map(g=>`
       <div class="gift-item">
-        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}${g.hiddenNames?.length?`<span class="tag" title="No verá: ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}">👁️ NO VE ${g.hiddenNames.length}</span>`:""}
-          <small>${OBJECTS[g.object]?.n||""} · ${g.hideName?"en el árbol su caja dice «Para ti»":"enlace secreto listo para enviar"}${g.hiddenNames?.length?` · no verá a ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}`:""}</small></div>
+        <div class="who">${OBJECTS[g.object]?.e||"🎁"} ${esc(g.to)} ${g.example?'<span class="tag">EJEMPLO</span>':""}${g.hideName?'<span class="tag">🙈 NOMBRE OCULTO</span>':""}${g.openedAt?`<span class="tag" title="Lo abrió el ${esc(fmtOpened(g.openedAt))}">👀 ABIERTO</span>`:'<span class="tag">⏳ SIN ABRIR</span>'}${g.hiddenNames?.length?`<span class="tag" title="No verá: ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}">👁️ NO VE ${g.hiddenNames.length}</span>`:""}
+          <small>${OBJECTS[g.object]?.n||""} · ${g.openedAt?`👀 lo abrió el ${esc(fmtOpened(g.openedAt))}`:"⏳ todavía no lo ha abierto"} · ${g.hideName?"en el árbol su caja dice «Para ti»":"enlace secreto listo para enviar"}${g.hiddenNames?.length?` · no verá a ${esc(g.hiddenNames.map(t=>gifts.find(x=>x.token===t)?.to||"").filter(Boolean).join(", "))}`:""}</small></div>
         <button class="mini" data-act="view" data-t="${g.token}">Ver</button>
         <button class="mini" data-act="send" data-t="${g.token}">Enviar</button>
         <button class="mini" data-act="edit" data-t="${g.token}">Editar</button>
@@ -2513,6 +2537,10 @@ async function viewGift(token){
     opened=true;confetti();
     $("#tapStatus").textContent=`¡Esa es tu caja, ${g.to}! 🎉`;
     showLetter($("#letterBox"),g,d.from);
+    // Registro de apertura: solo al abrir su carta con su enlace.
+    // El servidor guarda solo la primera vez (1 escritura en total).
+    if(!g.example)api("/api/open",{method:"POST",
+      body:JSON.stringify({token})}).catch(()=>{});
   };
 }
 

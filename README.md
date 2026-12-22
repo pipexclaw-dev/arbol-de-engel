@@ -55,6 +55,13 @@ Enlaces que genera la app:
 - **La carta:** pergamino con cursiva; orden mensaje → «Nuestro símbolo» →
   objeto 3D → su metáfora → foto. El dueño puede abrir sus regalos y
   editarlos desde la carta.
+- **Registro de apertura:** cuando el destinatario toca su caja y su
+  carta se abre, queda registrada la primera apertura con fecha/hora.
+  El dueño ve 👀 (abierto, con fecha en la lista Regalos) o ⏳ (sin
+  abrir) en la esquina de cada etiqueta y en la lista; el admin también
+  lo muestra. Solo cuenta abrir su carta con su enlace: ver el árbol,
+  tocar cajas ajenas o que el dueño abra sus regalos no marca nada.
+  Cuota: **1 escritura solo la primera vez**; reaperturas no escriben.
 - **Mensaje al compartir un regalo** (WhatsApp / compartir / copiar):
 
   ```
@@ -146,11 +153,12 @@ Plan gratis de Cloudflare (verificado 22/12/2026 en su documentación):
 | Crear un regalo | 1 | 1 |
 | Editar un regalo / guardar diseño, color o fondo | 1 | 1 |
 | Borrar un regalo | 1 | 1 (+1 borrado) |
-| Abrir un enlace de regalo | 1 | 0 |
+| Abrir un enlace de regalo (buscar tu caja) | 1 | 0 |
+| Primera apertura de la carta (registro 👀) | 1 | 1, solo esa vez |
 | Foto / vídeo para compartir | 0 | 0 |
 
-Un usuario típico con 10 regalos: **11 escrituras** en total (1 árbol +
-10 regalos) y unas 30 lecturas contando a los 10 destinatarios. El
+Un usuario típico con 10 regalos: **11 escrituras** al crearlos (1 árbol +
+10 regalos), +1 por cada regalo que se abra por primera vez y unas 30 lecturas contando a los 10 destinatarios. El
 límite que manda es el de escrituras: 1.000/día ≈ **90 usuarios así
 cada día** (o 1.000 árboles, o 1.000 regalos sueltos). Las lecturas dan
 para ~50.000 aperturas de regalo al día. El crecimiento exponencial

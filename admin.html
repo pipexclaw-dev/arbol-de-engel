@@ -132,7 +132,7 @@ function render(){
           <button class="btn btn-danger" data-del-gift="${esc(g.token)}" data-tree="${esc(t.id)}" data-name="${esc(g.to)}">Eliminar</button>
         </span>
       </div>
-      <p class="hint">objeto ${esc(g.object)}${g.hasPhoto?" · con foto":""}${g.hideName?" · 🙈 nombre oculto":""}${g.hiddenCount?` · no ve ${g.hiddenCount} nombre(s)`:""}${g.example?" · ejemplo":""}</p>
+      <p class="hint">objeto ${esc(g.object)}${g.hasPhoto?" · con foto":""}${g.hideName?" · 🙈 nombre oculto":""}${g.hiddenCount?` · no ve ${g.hiddenCount} nombre(s)`:""}${g.openedAt?` · 👀 abierto el ${new Date(g.openedAt).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:" · ⏳ sin abrir"}${g.example?" · ejemplo":""}</p>
       <details><summary>Ver la carta</summary>
         <div class="letter">${esc([g.thanks,g.anecdote,g.hope].filter(Boolean).join("\n\n"))}</div>
       </details>

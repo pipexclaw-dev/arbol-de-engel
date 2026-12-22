@@ -406,6 +406,19 @@ await tapGiftBox(p2, 0); // Persona Prueba
 await p2.waitForSelector(".letter", { timeout: 10000 });
 const letter = await p2.locator(".letter").innerText();
 log(letter.includes("Gracias por este año") && letter.includes("Persona Prueba"), "carta visible con su texto");
+// registro de apertura: tocar la caja ajena no marcó nada y abrir la
+// suya sí; el dueño lo ve en su árbol (👀/⏳) y en la lista Regalos
+await p2.waitForTimeout(700);
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForSelector("#ownerNav", { timeout: 15000 });
+log(JSON.stringify(await page.evaluate(() => window.__giftOpened())) === "[true,false]",
+  "apertura registrada solo en su caja: 👀 la suya, ⏳ la ajena sin tocar");
+await page.click("#navGifts");
+const openedList = await page.locator("#giftList").innerText();
+log(openedList.includes("👀 ABIERTO") && openedList.includes("lo abrió el") &&
+    openedList.includes("⏳ SIN ABRIR"),
+  "lista del dueño: 👀 ABIERTO con fecha y ⏳ SIN ABRIR de un vistazo");
+await page.click("#navHome");
 log(!letter.includes("❦") && !letter.includes("✦"), "carta real sin ❦ ✦ ❦");
 log(await p2.locator(".letter img").isVisible(), "foto visible en la carta");
 log(await p2.locator("#obj3d").isVisible(), "objeto 3D girando en la carta");

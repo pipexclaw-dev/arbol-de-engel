@@ -58,7 +58,8 @@ function publicGift(g) {
 function ownerGift(g) {
   // Solo para el dueño con su llave: incluye qué nombres no puede ver
   // ese destinatario (tokens de otros regalos de su propio árbol).
-  return { ...publicGift(g), hiddenNames: Array.isArray(g.hiddenNames) ? g.hiddenNames : [] };
+  return { ...publicGift(g), hiddenNames: Array.isArray(g.hiddenNames) ? g.hiddenNames : [],
+    openedAt: g.openedAt || null };
 }
 function cleanHiddenNames(body, prev, tree) {
   const raw = Array.isArray(body.hiddenNames) ? body.hiddenNames
@@ -86,6 +87,7 @@ function giftFromBody(body, prev, tree) {
     example: !!body.example,
     hideName: !!body.hideName,
     hiddenNames: cleanHiddenNames(body, prev, tree),
+    openedAt: prev?.openedAt || null, // primera apertura real (ver /api/open)
   };
 }
 
@@ -126,6 +128,7 @@ function adminTree(tree) {
       token: g.token, to: g.to, object: g.object, example: !!g.example,
       hideName: !!g.hideName, hasPhoto: !!g.photo,
       hiddenCount: Array.isArray(g.hiddenNames) ? g.hiddenNames.length : 0,
+      openedAt: g.openedAt || null,
       thanks: g.thanks, anecdote: g.anecdote, hope: g.hope,
     })),
   };
@@ -241,6 +244,29 @@ export async function onRequest(context) {
         index: tree.gifts.findIndex((x) => x.token === t),
         gift: publicGift(gift) });
     }
+    if (route === "open" && method === "POST") {
+      // Registro de apertura: el cliente lo llama SOLO cuando el
+      // destinatario toca su caja y su carta se abre. Solo la PRIMERA
+      // apertura escribe (1 escritura KV en la vida del regalo); las
+      // reaperturas no gastan cuota ni cambian la fecha.
+      const body = await request.json().catch(() => ({}));
+      const t = clean(body.token, 200);
+      if (!t || t === "ejemplo") return json({ ok: true, openedAt: null });
+      let tree = null;
+      if (t.includes(".")) {
+        tree = await getTree(env, t.split(".")[0]);
+      } else {
+        const raw = await env.KV.get("gift:" + t); // legado
+        if (raw) tree = await getTree(env, JSON.parse(raw).treeId);
+      }
+      const gift = tree?.gifts.find((g) => g.token === t);
+      if (!tree || !gift) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
+      if (!gift.openedAt) {
+        gift.openedAt = Date.now();
+        await saveTree(env, tree);
+      }
+      return json({ ok: true, openedAt: gift.openedAt });
+    }
     if (route === "gift" && (method === "POST" || method === "PUT" || method === "DELETE")) {
       const body = method === "DELETE" ? {} : await request.json().catch(() => ({}));
       const treeId = method === "DELETE" ? url.searchParams.get("treeId") : body.treeId;
@@ -294,9 +320,11 @@ export async function onRequest(context) {
         const treesToday = trees.filter((t) => (t.created || 0) >= since).length;
         const giftsToday = trees.reduce((n, t) =>
           n + (t.gifts || []).filter((g) => (g.created || 0) >= since).length, 0);
-        const writesEst = treesToday + giftsToday;
+        const openedToday = trees.reduce((n, t) =>
+          n + (t.gifts || []).filter((g) => (g.openedAt || 0) >= since).length, 0);
+        const writesEst = treesToday + giftsToday + openedToday;
         return json({ counters: { trees: trees.length, gifts, photos },
-          usage: { treesToday, giftsToday, writesEst, writesLimit: 1000,
+          usage: { treesToday, giftsToday, openedToday, writesEst, writesLimit: 1000,
             writesPct: Math.round(writesEst / 10),
             alert: writesEst >= 800 ? "rojo" : writesEst >= 500 ? "ambar" : "verde" },
           trees: trees.map(adminTree) });
