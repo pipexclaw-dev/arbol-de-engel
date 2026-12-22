@@ -13,13 +13,22 @@ enlace secreto por WhatsApp. Gratis, sin cuentas, ligero y pensado para móvil.
 
 ## Cómo funciona
 
-- **Crear tu árbol:** tu nombre y un color de luces. Recibes un enlace
-  secreto de dueño (tu llave) para crear, editar y eliminar tus regalos.
+- **Crear tu árbol:** tu nombre, color de luces (círculos de colores) y
+  estilo. El básico «Clásico dorado» (premium oscuro dorado) es gratis; la
+  galería de estilos premium (neón, cristal, dorado de lujo, nórdico,
+  pastel, arcilla, píxel) se activa con **pago simulado**: demo sin
+  pasarela ni cobro real, claramente indicada en la interfaz. Recibes un
+  enlace secreto de dueño (tu llave) para crear, editar y eliminar regalos.
+- **Árbol 3D real (three.js):** se gira con el dedo o el ratón para buscar
+  tu nombre en las cajitas 3D con etiqueta «Para …» bajo el árbol.
 - **Crear un regalo:** nombre de la persona, carta guiada con tres preguntas
   (qué agradeces de este año, una anécdota, qué esperas compartir el próximo
   año), foto opcional reducida en el móvil antes de subirla y un objeto
-  simbólico. Cada regalo tiene un enlace único imposible de adivinar: solo
-  quien tiene el enlace abre esa caja.
+  simbólico 3D de una galería de 20 objetos de la vida (taza, llave,
+  brújula, faro, semilla, ancla, globo, paraguas, corazón, estrella, casa,
+  libro, guitarra, bici, sol, luna, puente, escudo, vela, cohete), cada uno
+  con su metáfora, girando dentro de la carta. Cada regalo tiene un enlace
+  único imposible de adivinar: solo quien tiene el enlace abre esa caja.
 - **Abrir un regalo:** el árbol girando, la caja bajo el árbol, un toque y
   aparece la carta con su foto.
 - **Viralidad:** abajo, «Crea tu propio árbol con tus propios regalos», y una
@@ -29,8 +38,10 @@ enlace secreto por WhatsApp. Gratis, sin cuentas, ligero y pensado para móvil.
 
 ## Técnica
 
-- Una sola página (`index.html`), sin dependencias: árbol 3D ligero en
-  canvas, nieve y confeti. Rápida incluso con mala conexión.
+- Una sola página (`index.html`) con three.js vendorizado en
+  `vendor/three.module.min.js` (MIT, ver `vendor/THREE-LICENSE.txt`):
+  árbol, cajitas y objetos 3D low-poly con primitivas, nieve y confeti.
+  Sin CDN: todo se sirve desde el propio dominio.
 - API en Cloudflare Pages Functions (`functions/api/[[path]].js`) con estado
   en Cloudflare KV (binding `KV`). Sin cuentas: el dueño se identifica con su
   enlace secreto.

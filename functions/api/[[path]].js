@@ -19,7 +19,10 @@ function clean(s, max) {
   return String(s ?? "").trim().slice(0, max);
 }
 const COLORS = ["dorado", "rojo", "azul", "rosa", "multicolor"];
-const OBJECTS = ["estrella", "corazon", "tren", "bola", "campana", "reno"];
+const OBJECTS = ["taza","llave","brujula","faro","semilla","ancla","globo","paraguas",
+  "corazon","estrella","casa","libro","guitarra","bici","sol","luna","puente","escudo",
+  "vela","cohete","tren","bola","campana","reno"]; // los 4 últimos: legado
+const STYLES = ["clasico","neon","cristal","lujo","nordico","pastel","arcilla","pixel"];
 
 async function getTree(env, id) {
   if (!id) return null;
@@ -44,7 +47,7 @@ function giftFromBody(body, prev) {
     thanks: clean(body.thanks, 1200),
     anecdote: clean(body.anecdote, 1200),
     hope: clean(body.hope, 1200),
-    object: OBJECTS.includes(body.object) ? body.object : "estrella",
+    object: OBJECTS.includes(body.object) ? body.object : "corazon",
     photo,
     example: !!body.example,
   };
@@ -64,10 +67,11 @@ export async function onRequest(context) {
       const tree = {
         id: token(9), owner: token(24), name,
         color: COLORS.includes(body.color) ? body.color : "dorado",
+        style: STYLES.includes(body.style) ? body.style : "clasico",
         gifts: [], created: Date.now(),
       };
       await saveTree(env, tree);
-      return json({ treeId: tree.id, owner: tree.owner, name: tree.name, color: tree.color });
+      return json({ treeId: tree.id, owner: tree.owner, name: tree.name, color: tree.color, style: tree.style });
     }
     if (route === "tree" && method === "GET") {
       const tree = await getTree(env, url.searchParams.get("id"));
@@ -77,18 +81,29 @@ export async function onRequest(context) {
         // Vista pública del árbol (?arbol=<id> sin llave): solo nombres en
         // las cajitas. Sin tokens, sin cartas y sin fotos: cada caja se
         // abre únicamente con su enlace de regalo específico.
-        return json({ treeId: tree.id, name: tree.name, color: tree.color, public: true,
+        return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico", public: true,
           gifts: tree.gifts.map((g) => ({ to: g.to, object: g.object, example: !!g.example })) });
       }
       if (owner !== tree.owner)
         return json({ error: "Este enlace no es el de dueño de ese árbol." }, 403);
-      return json({ treeId: tree.id, name: tree.name, color: tree.color, gifts: tree.gifts.map(publicGift) });
+      return json({ treeId: tree.id, name: tree.name, color: tree.color, style: tree.style || "clasico", gifts: tree.gifts.map(publicGift) });
+    }
+    if (route === "tree" && method === "PUT") {
+      const body = await request.json().catch(() => ({}));
+      const tree = await getTree(env, body.treeId);
+      if (!tree) return json({ error: "Ese árbol no existe." }, 404);
+      if (body.owner !== tree.owner)
+        return json({ error: "Este enlace no es el de dueño de ese árbol." }, 403);
+      if (STYLES.includes(body.style)) tree.style = body.style;
+      if (COLORS.includes(body.color)) tree.color = body.color;
+      await saveTree(env, tree);
+      return json({ ok: true, style: tree.style || "clasico", color: tree.color });
     }
     if (route === "gift" && method === "GET") {
       const t = url.searchParams.get("token") || "";
       if (t === "ejemplo") {
-        return json({ from: "ENGEL", color: "dorado", gift: {
-          token: "ejemplo", to: "Persona de ejemplo", example: true, object: "estrella", photo: "",
+        return json({ from: "ENGEL", color: "dorado", style: "clasico", gift: {
+          token: "ejemplo", to: "Persona de ejemplo", example: true, object: "faro", photo: "",
           thanks: "💛 Gracias por haber estado este año conmigo, un año más en la vida. Tu compañía hizo los días difíciles más ligeros y los buenos, todavía mejores.",
           anecdote: "😄 ¿Te acuerdas de aquella tarde que nos reímos hasta que nos dolió la barriga? Todavía me río solo de pensarlo. (Esto es un ejemplo: tu carta llevará tu anécdota de verdad.)",
           hope: "🌟 El próximo año quiero compartir contigo más ratos sin prisa. Sigue adelante, que yo sigo a tu lado. Sigamos juntos.",
@@ -100,7 +115,7 @@ export async function onRequest(context) {
       const tree = await getTree(env, ref.treeId);
       const gift = tree?.gifts.find((g) => g.token === t);
       if (!tree || !gift) return json({ error: "Este regalo no existe o fue eliminado." }, 404);
-      return json({ from: tree.name, color: tree.color, gift: publicGift(gift) });
+      return json({ from: tree.name, color: tree.color, style: tree.style || "clasico", gift: publicGift(gift) });
     }
     if (route === "gift" && (method === "POST" || method === "PUT" || method === "DELETE")) {
       const body = method === "DELETE" ? {} : await request.json().catch(() => ({}));
