@@ -121,7 +121,9 @@ Enlaces que genera la app:
 - **Foto y vídeo para estados:** modo cámara sobre tu árbol 3D real (giras
   arrastrando, queda quieto donde lo dejas, zoom), foto vertical 1080×1920
   con la URL arriba sin tapar regalos y zona inferior limpia para el pie
-  del estado, o vídeo de 2 vueltas suaves en ~20 s. Puedes ocultar nombres
+  del estado, o vídeo de 2 vueltas suaves en ~20 s (MP4 H.264/AAC si el
+  navegador puede; la duración real se reescribe en la cabecera, porque
+  Android la dejaba en ~3 s y WhatsApp recortaba a eso). Puedes ocultar nombres
   concretos, uno a uno, solo en la captura. En móvil se comparte con el
   menú del sistema; en PC se guarda como archivo. Ojo: en tu vista «Mi
   estado» el enlace del pie no se toca porque eres el dueño; a quien vea

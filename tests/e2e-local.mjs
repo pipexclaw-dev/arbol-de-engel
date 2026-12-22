@@ -981,6 +981,10 @@ try {
   videoStreams = execSync(
     `ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 "${videoPath}"`).toString();
 } catch {}
+log(videoInfo && videoInfo.headerMs > 19000 && videoInfo.headerMs < 21500,
+  "vídeo: duración real ~20 s escrita en la cabecera (" +
+  (videoInfo && Math.round(videoInfo.headerMs)) + " ms; Android escribía ~3 s " +
+  "y WhatsApp recortaba a eso, la barra de tiempo no marchaba)");
 log(videoInfo && videoInfo.hasAudio && videoStreams.includes("audio"),
   "vídeo con la música de fondo dentro (pistas: " +
   videoStreams.trim().replace(/\n/g, " + ") + ")");

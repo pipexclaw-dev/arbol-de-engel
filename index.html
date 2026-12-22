@@ -1965,6 +1965,232 @@ async function shareTreePhoto(name){
    con título y URL arriba y los nombres ocultos que elegiste.
    MediaRecorder sobre un canvas compuesto; si el navegador no puede,
    aviso claro y la foto sigue funcionando. */
+/* Duración real en la cabecera del vídeo: el codificador MP4 de
+   Android escribe duraciones de fotograma fijas (1/30 s) aunque el
+   render vaya lento, así que 20 s de grabación quedan con cabecera
+   de ~3 s: el móvil pinta 3 s y WhatsApp recorta a eso. Aquí se
+   reescalan los tiempos de la pista de vídeo (trun/tfdt/mdhd/tkhd/
+   mvhd/tfra) a la duración real grabada, en el mismo archivo y sin
+   cambiar su tamaño. En WebM se escribe la duración en Segment/Info.
+   Si el archivo ya está bien (escritorio), la escala es ~1. */
+function mp4Boxes(dv,start,end){
+  const out=[];let i=start;
+  while(i+8<=end){
+    let size=dv.getUint32(i),hdr=8;
+    const type=String.fromCharCode(dv.getUint8(i+4),dv.getUint8(i+5),
+      dv.getUint8(i+6),dv.getUint8(i+7));
+    if(size===1){size=Number(dv.getBigUint64(i+8));hdr=16;}
+    else if(size===0)size=end-i;
+    if(size<hdr||i+size>end)break;
+    out.push({type,start:i,size,hdr});i+=size;
+  }
+  return out;
+}
+function fixMp4Duration(buf,targetMs){
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+  const top=mp4Boxes(dv,0,buf.length);
+  const moov=top.find(b=>b.type==="moov");if(!moov)return null;
+  const moovKids=mp4Boxes(dv,moov.start+moov.hdr,moov.start+moov.size);
+  const mvhd=moovKids.find(b=>b.type==="mvhd");if(!mvhd)return null;
+  const mvVer=dv.getUint8(mvhd.start+mvhd.hdr);
+  const mvTsOff=mvhd.start+mvhd.hdr+(mvVer===1?20:12);
+  const movieTs=dv.getUint32(mvTsOff),mvDurOff=mvTsOff+4;
+  const trexDur={};
+  const mvex=moovKids.find(b=>b.type==="mvex");
+  if(mvex)for(const b of mp4Boxes(dv,mvex.start+mvex.hdr,mvex.start+mvex.size))
+    if(b.type==="trex")trexDur[dv.getUint32(b.start+b.hdr+4)]=
+      dv.getUint32(b.start+b.hdr+12);
+  let video=null;
+  for(const trak of moovKids.filter(b=>b.type==="trak")){
+    const kids=mp4Boxes(dv,trak.start+trak.hdr,trak.start+trak.size);
+    const tkhd=kids.find(b=>b.type==="tkhd"),mdia=kids.find(b=>b.type==="mdia");
+    if(!tkhd||!mdia)continue;
+    const tkVer=dv.getUint8(tkhd.start+tkhd.hdr);
+    const trackId=dv.getUint32(tkhd.start+tkhd.hdr+(tkVer===1?20:12));
+    const tkDurOff=tkhd.start+tkhd.hdr+(tkVer===1?28:20);
+    const mdKids=mp4Boxes(dv,mdia.start+mdia.hdr,mdia.start+mdia.size);
+    const mdhd=mdKids.find(b=>b.type==="mdhd"),hdlr=mdKids.find(b=>b.type==="hdlr");
+    if(!mdhd||!hdlr)continue;
+    const handler=String.fromCharCode(...[8,9,10,11].map(
+      k=>dv.getUint8(hdlr.start+hdlr.hdr+k)));
+    const mdVer=dv.getUint8(mdhd.start+mdhd.hdr);
+    const mdTsOff=mdhd.start+mdhd.hdr+(mdVer===1?20:12);
+    if(handler==="vide")video={trackId,tkDurOff,tkVer,
+      timescale:dv.getUint32(mdTsOff),mdDurOff:mdTsOff+4,mdVer};
+  }
+  if(!video||!video.timescale||!movieTs)return null;
+  // Recoge fragmentos de la pista de vídeo y suma su duración escrita
+  const frags=[];let total=0;
+  for(const moof of top.filter(b=>b.type==="moof")){
+    for(const traf of mp4Boxes(dv,moof.start+moof.hdr,moof.start+moof.size)
+        .filter(b=>b.type==="traf")){
+      const kids=mp4Boxes(dv,traf.start+traf.hdr,traf.start+traf.size);
+      const tfhd=kids.find(b=>b.type==="tfhd");if(!tfhd)continue;
+      const flags=dv.getUint32(tfhd.start+tfhd.hdr)&0xffffff;
+      let p=tfhd.start+tfhd.hdr+4;
+      const trackId=dv.getUint32(p);p+=4;
+      if(flags&0x1)p+=8; if(flags&0x2)p+=4;
+      let defDur=trexDur[trackId]||0;
+      if(flags&0x8){defDur=dv.getUint32(p);p+=4;}
+      if(trackId!==video.trackId)continue;
+      const frag={tfdt:null,truns:[]};
+      for(const b of kids){
+        if(b.type==="tfdt")frag.tfdt=b;
+        if(b.type!=="trun")continue;
+        const tflags=dv.getUint32(b.start+b.hdr)&0xffffff;
+        const tver=dv.getUint8(b.start+b.hdr);
+        const count=dv.getUint32(b.start+b.hdr+4);
+        let q=b.start+b.hdr+8;
+        if(tflags&0x1)q+=4; if(tflags&0x4)q+=4;
+        const samples=[];
+        for(let s=0;s<count;s++){
+          const smp={};
+          if(tflags&0x100){smp.durOff=q;smp.dur=dv.getUint32(q);q+=4;}
+          else smp.dur=defDur;
+          if(tflags&0x200)q+=4;
+          if(tflags&0x400)q+=4;
+          if(tflags&0x800){smp.ctoOff=q;
+            smp.cto=tver===1?dv.getInt32(q):dv.getUint32(q);q+=4;}
+          samples.push(smp);total+=smp.dur;
+        }
+        frag.truns.push({tver,samples});
+      }
+      frags.push(frag);
+    }
+  }
+  if(!total)return null;
+  const writtenMs=total/video.timescale*1000;
+  const scale=targetMs/writtenMs;
+  if(scale>0.92&&scale<1.08){
+    // Ya está bien: solo asegura mvhd con la duración real
+    if(mvVer===1)dv.setBigUint64(mvDurOff,BigInt(Math.round(targetMs/1000*movieTs)));
+    else dv.setUint32(mvDurOff,Math.round(targetMs/1000*movieTs));
+    return {scale:1,writtenMs,headerMs:targetMs};
+  }
+  let scaledTotal=0;
+  for(const frag of frags){
+    if(frag.tfdt){
+      const v=dv.getUint8(frag.tfdt.start+frag.tfdt.hdr),o=frag.tfdt.start+frag.tfdt.hdr+4;
+      if(v===1)dv.setBigUint64(o,BigInt(Math.round(Number(dv.getBigUint64(o))*scale)));
+      else dv.setUint32(o,Math.round(dv.getUint32(o)*scale));
+    }
+    for(const trun of frag.truns)for(const smp of trun.samples){
+      const nd=Math.max(1,Math.round(smp.dur*scale));scaledTotal+=nd;
+      if(smp.durOff!==undefined)dv.setUint32(smp.durOff,nd);
+      if(smp.ctoOff!==undefined){
+        if(trun.tver===1)dv.setInt32(smp.ctoOff,Math.round(smp.cto*scale));
+        else dv.setUint32(smp.ctoOff,Math.round(smp.cto*scale));
+      }
+    }
+  }
+  const movieDur=Math.round(targetMs/1000*movieTs);
+  if(mvVer===1)dv.setBigUint64(mvDurOff,BigInt(movieDur));
+  else dv.setUint32(mvDurOff,movieDur);
+  if(video.tkVer===1)dv.setBigUint64(video.tkDurOff,BigInt(movieDur));
+  else dv.setUint32(video.tkDurOff,movieDur);
+  if(video.mdVer===1)dv.setBigUint64(video.mdDurOff,BigInt(scaledTotal));
+  else dv.setUint32(video.mdDurOff,scaledTotal);
+  // mfra/tfra y sidx: tiempos de búsqueda de la pista de vídeo
+  const mfra=top.find(b=>b.type==="mfra");
+  if(mfra)for(const b of mp4Boxes(dv,mfra.start+mfra.hdr,mfra.start+mfra.size)){
+    if(b.type!=="tfra")continue;
+    const v=dv.getUint8(b.start+b.hdr);let p=b.start+b.hdr+4;
+    const trackId=dv.getUint32(p);p+=4;
+    const lens=dv.getUint32(p);p+=4;
+    const lTraf=((lens>>4)&3)+1,lTrun=((lens>>2)&3)+1,lSamp=(lens&3)+1;
+    const count=dv.getUint32(p);p+=4;
+    for(let e=0;e<count;e++){
+      if(trackId===video.trackId){
+        if(v===1)dv.setBigUint64(p,BigInt(Math.round(Number(dv.getBigUint64(p))*scale)));
+        else dv.setUint32(p,Math.round(dv.getUint32(p)*scale));
+      }
+      p+=(v===1?16:8)+lTraf+lTrun+lSamp;
+    }
+  }
+  for(const b of top.filter(x=>x.type==="sidx")){
+    const v=dv.getUint8(b.start+b.hdr);let p=b.start+b.hdr+4;
+    const refId=dv.getUint32(p);p+=4+4; // reference_ID + timescale
+    if(refId===video.trackId){
+      if(v===1)dv.setBigUint64(p,BigInt(Math.round(Number(dv.getBigUint64(p))*scale)));
+      else dv.setUint32(p,Math.round(dv.getUint32(p)*scale));
+    }
+    p+=(v===1?16:8)+4;
+    const count=dv.getUint16(p);p+=2;
+    for(let e=0;e<count;e++){
+      if(refId===video.trackId)
+        dv.setUint32(p+4,Math.round(dv.getUint32(p+4)*scale));
+      p+=12;
+    }
+  }
+  return {scale,writtenMs,headerMs:scaledTotal/video.timescale*1000};
+}
+function fixWebmDuration(buf,targetMs){
+  // EBML mínimo: busca Segment > Info > (TimecodeScale, Duration)
+  const readId=(b,i)=>{let len=1;while(len<=4&&!(b[i]&(0x80>>(len-1))))len++;
+    if(len>4)return null;let id=0;for(let k=0;k<len;k++)id=id*256+b[i+k];
+    return {id,len};};
+  const readSize=(b,i)=>{let len=1;while(len<=8&&!(b[i]&(0x80>>(len-1))))len++;
+    if(len>8)return null;let v=b[i]&(0xff>>len),unknown=v===(0xff>>len);
+    for(let k=1;k<len;k++){v=v*256+b[i+k];if(b[i+k]!==0xff)unknown=false;}
+    return {value:unknown?-1:v,len};};
+  const elems=(b,start,end)=>{const out=[];let i=start;
+    while(i<end){const idr=readId(b,i);if(!idr)break;
+      const sr=readSize(b,i+idr.len);if(!sr)break;
+      const dataStart=i+idr.len+sr.len;
+      const dataEnd=sr.value<0?end:dataStart+sr.value;
+      out.push({id:idr.id,start:i,sizeOff:i+idr.len,sizeLen:sr.len,
+        size:sr.value,dataStart,dataEnd});
+      if(sr.value<0)break;i=dataEnd;}
+    return out;};
+  const seg=elems(buf,0,buf.length).find(e=>e.id===0x18538067);
+  if(!seg)return null;
+  const info=elems(buf,seg.dataStart,seg.dataEnd).find(e=>e.id===0x1549a966);
+  if(!info)return null;
+  const kids=elems(buf,info.dataStart,info.dataEnd);
+  let scaleNs=1000000;
+  const tcs=kids.find(e=>e.id===0x2ad7b1);
+  if(tcs){scaleNs=0;for(let i=tcs.dataStart;i<tcs.dataEnd;i++)
+    scaleNs=scaleNs*256+buf[i];}
+  const durVal=targetMs*1000000/scaleNs;
+  const durEl=kids.find(e=>e.id===0x4489);
+  const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+  if(durEl){
+    if(durEl.size===8)dv.setFloat64(durEl.dataStart,durVal);
+    else if(durEl.size===4)dv.setFloat32(durEl.dataStart,durVal);
+    else return null;
+    return {buf,headerMs:targetMs};
+  }
+  // Inserta Duration (float64) al final de Info y ajusta tamaños
+  const el=new Uint8Array(11);el[0]=0x44;el[1]=0x89;el[2]=0x88;
+  new DataView(el.buffer).setFloat64(3,durVal);
+  const out=new Uint8Array(buf.length+el.length);
+  out.set(buf.subarray(0,info.dataEnd),0);
+  out.set(el,info.dataEnd);
+  out.set(buf.subarray(info.dataEnd),info.dataEnd+el.length);
+  const writeSize=(b,off,len,val)=>{
+    const max=Math.pow(2,7*len)-2;if(val>max)return false;
+    let v=val;for(let k=len-1;k>=0;k--){b[off+k]=v%256;v=Math.floor(v/256);}
+    b[off]|=0x80>>(len-1);return true;};
+  if(info.size>=0&&!writeSize(out,info.sizeOff,info.sizeLen,info.size+el.length))
+    return null;
+  if(seg.size>=0)writeSize(out,seg.sizeOff,seg.sizeLen,seg.size+el.length);
+  return {buf:out,headerMs:targetMs};
+}
+async function fixVideoBlob(blob,type,targetMs){
+  try{
+    const buf=new Uint8Array(await blob.arrayBuffer());
+    if(type.includes("mp4")){
+      const r=fixMp4Duration(buf,targetMs);
+      if(r)return {blob:new Blob([buf],{type}),...r};
+    }else if(type.includes("webm")){
+      const r=fixWebmDuration(buf,targetMs);
+      if(r)return {blob:new Blob([r.buf],{type}),scale:1,
+        writtenMs:null,headerMs:r.headerMs};
+    }
+  }catch(e){/* si algo falla, entrega el archivo tal cual */}
+  return {blob,scale:1,writtenMs:null,headerMs:null};
+}
+window.__fixVideoBlob=fixVideoBlob;
 async function shareTreeVideo(name){
   const mime=["video/mp4;codecs=avc1,mp4a.40.2","video/mp4;codecs=avc1","video/mp4",
     "video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus",
@@ -2057,8 +2283,13 @@ async function shareTreeVideo(name){
     musicAudio.currentTime=musicWasTime;} // vuelve a como estaba
   rotY=startRot;velY=0;restoreCapture();
   const type=mime.split(";")[0],ext=type.includes("mp4")?"mp4":"webm";
-  const blob=new Blob(chunks,{type});
+  const rawBlob=new Blob(chunks,{type});
+  // Duración real en cabecera (Android escribe ~3 s): sin esto el
+  // móvil pinta 3 s, WhatsApp recorta a 3 s y la barra no marcha.
+  const fixed=await fixVideoBlob(rawBlob,type,dur+350);
+  const blob=fixed.blob;
   window.__lastVideo={type,size:blob.size,duration:dur,turns,frames,
+    headerMs:fixed.headerMs,fixScale:fixed.scale,writtenMs:fixed.writtenMs,
     renderFps:Math.round(frames/(dur/1000)),
     hasAudio:stream.getAudioTracks().length>0};
   videoState="done";
