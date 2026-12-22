@@ -1225,5 +1225,91 @@ log((await p2.locator("body").innerText()).includes("no existe o fue eliminado")
   await pNav.close();
 }
 
+// Toque táctil real con temblor de dedo (bug ENGEL 22/12 noche): en
+// móvil hacían falta hasta 5 toques; debe abrir a la primera, también
+// el 25 con la carta de verdad. Tap vía CDP con desplazamiento ~15px.
+{
+  async function alignGift(pg, i) {
+    await pg.evaluate(() => scrollTo(0, 0));
+    await pg.waitForTimeout(250);
+    for (let k = 0; k < 8; k++) {
+      const { rot, ang } = await pg.evaluate(idx => ({
+        rot: window.__treeRot(), ang: window.__giftAngles()[idx] }), i);
+      let delta = ((ang - Math.PI / 2 - rot) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+      if (Math.abs(delta) < 0.07) break;
+      const dx = Math.max(-170, Math.min(170, delta / 0.012));
+      const tb = await pg.locator("#tree3d").boundingBox();
+      const cx = tb.x + tb.width / 2, cy = tb.y + tb.height / 2;
+      await pg.mouse.move(cx, cy); await pg.mouse.down();
+      await pg.mouse.move(cx + dx, cy, { steps: 24 });
+      await pg.mouse.move(cx + dx + Math.sign(dx) * 2, cy, { steps: 3 });
+      await pg.mouse.up();
+      await pg.waitForTimeout(420);
+    }
+  }
+  async function fingerTap(pg, i) {
+    const pos = await pg.evaluate(idx => window.__giftTapPos(idx), i);
+    const cdp = await pg.context().newCDPSession(pg);
+    const x = pos.x + 14, y = pos.y + 42; // cuerpo de la caja, no la etiqueta
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
+      touchPoints: [{ x, y, id: 1 }] });
+    await pg.waitForTimeout(90);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove",
+      touchPoints: [{ x: x + 9, y: y + 12, id: 1 }] }); // temblor >9px
+    await pg.waitForTimeout(70);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await pg.waitForTimeout(450);
+  }
+  const lk2 = await (await fetch(LOCAL + "/api/tree", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Toque" }) })).json();
+  const lg2 = await (await fetch(LOCAL + "/api/gift", { method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ treeId: lk2.treeId, owner: lk2.owner, to: "Dedo",
+      thanks: "ABRE A LA PRIMERA", object: "faro" }) })).json();
+  envLocal.FAKE_NOW = Date.UTC(2026, 11, 22, 11, 0); // antes del 25
+  const ctxT = await browser.newContext({ viewport: { width: 390, height: 844 },
+    isMobile: true, hasTouch: true });
+  const pT = await ctxT.newPage();
+  await pT.goto(`${LOCAL}/?regalo=${encodeURIComponent(lg2.gift.token)}`,
+    { waitUntil: "networkidle" });
+  await pT.waitForSelector("#tapStatus", { timeout: 10000 });
+  await alignGift(pT, 0);
+  await fingerTap(pT, 0); // UN solo toque
+  log(await pT.locator(".modal-center #waitOk").count() === 1,
+    "móvil táctil: un toque con temblor abre «Espera un poquito» a la primera");
+  await pT.tap("#waitOk");
+  await pT.waitForTimeout(300);
+  envLocal.FAKE_NOW = Date.UTC(2026, 11, 24, 23, 30); // 25 dic Madrid
+  await pT.reload({ waitUntil: "networkidle" });
+  await pT.waitForSelector("#tapStatus", { timeout: 10000 });
+  await alignGift(pT, 0);
+  await fingerTap(pT, 0); // UN solo toque el 25
+  await pT.waitForTimeout(900);
+  const opened = await (await fetch(
+    `${LOCAL}/api/tree?id=${lk2.treeId}&owner=${lk2.owner}`)).json();
+  log(await pT.locator(".letter").count() >= 1 && !!opened.gifts[0].openedAt,
+    "móvil táctil el 25: un toque abre la carta y marca 👀 visto");
+  // Girar arrastrando sigue funcionando (no se rompe con el arreglo)
+  await pT.evaluate(() => scrollTo(0, 0));
+  await pT.waitForTimeout(300);
+  const rotA = await pT.evaluate(() => window.__treeRot());
+  const tbT = await pT.locator("#tree3d").boundingBox();
+  const cdpT = await ctxT.newCDPSession(pT);
+  const sx = tbT.x + tbT.width / 2, sy = tbT.y + tbT.height / 2;
+  await cdpT.send("Input.dispatchTouchEvent", { type: "touchStart",
+    touchPoints: [{ x: sx, y: sy, id: 1 }] });
+  for (let s = 1; s <= 10; s++) {
+    await cdpT.send("Input.dispatchTouchEvent", { type: "touchMove",
+      touchPoints: [{ x: sx + s * 14, y: sy, id: 1 }] });
+    await pT.waitForTimeout(30);
+  }
+  await cdpT.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await pT.waitForTimeout(400);
+  const rotB = await pT.evaluate(() => window.__treeRot());
+  log(Math.abs(rotB - rotA) > 0.8, "móvil táctil: arrastrar sigue girando el árbol");
+  await ctxT.close();
+}
+
 await browser.close(); server.close();
 console.log(process.exitCode ? "RESULTADO: ROJO" : "RESULTADO: VERDE");

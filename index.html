@@ -136,7 +136,7 @@ body.style-sheet-open #justSaved,body.photo-open #justSaved{display:none}
   .owner-sheet.open{width:min(620px,calc(100vw - 24px))}
   body.owner main{padding-bottom:128px}
 }
-#tree3d{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+#tree3d{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #tree3d:active{cursor:grabbing}
 .dragHint{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
   background:#00000055;color:#fff;border:1px solid #ffffff33;border-radius:999px;
@@ -635,35 +635,65 @@ if(renderer){
   // Girar con dedo/ratón para buscar tu nombre en las cajitas
   canvas.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;velY=0;
     canvas.setPointerCapture(e.pointerId);});
+  let downX=0,downY=0,downT=0;
   canvas.addEventListener("pointermove",e=>{
     if(!dragging)return;
     const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
+    // Zona muerta: el temblor natural del dedo al tocar no gira el árbol
+    if(Math.hypot(e.clientX-downX,e.clientY-downY)<7)return;
     rotY+=dx*0.012;velY=dx*0.012;lastInteract=performance.now();
     if(photoMode)camLift=Math.max(-1.1,Math.min(1.1,camLift+dy*0.006)); // encuadre vertical
   });
-  let downX=0,downY=0,downT=0;
-  canvas.addEventListener("pointerdown",e=>{downX=e.clientX;downY=e.clientY;downT=performance.now();});
+  canvas.addEventListener("pointerdown",e=>{downX=e.clientX;downY=e.clientY;
+    downT=performance.now();lastInteract=performance.now();});
+  const pickGift=(x,y)=>{
+    const r=canvas.getBoundingClientRect();
+    const ndc=new THREE.Vector2(((x-r.left)/r.width)*2-1,
+      -((y-r.top)/r.height)*2+1);
+    const ray=new THREE.Raycaster();ray.setFromCamera(ndc,camera);
+    const hits=ray.intersectObjects(giftMeshes,true);
+    if(hits.length){
+      let o=hits[0].object;
+      while(o&&o.userData.giftIndex==null)o=o.parent;
+      if(o)return o.userData.giftIndex;
+    }
+    // Respaldo generoso: la cajita frontal más cercana al dedo (<=64px),
+    // para que un toque claro abra a la primera aunque no sea exacto.
+    let best=null,bestD=64;
+    giftMeshes.forEach((m,i)=>{
+      if(!m)return;
+      const v=new THREE.Vector3();m.getWorldPosition(v);
+      if(v.z<0.2)return; // solo las de delante, no las de detrás del árbol
+      v.y+=0.45;v.project(camera);
+      const sx=r.left+(v.x*.5+.5)*r.width,sy=r.top+(-v.y*.5+.5)*r.height;
+      const d=Math.hypot(sx-x,sy-y);
+      if(d<bestD){bestD=d;best=i;}
+    });
+    return best;
+  };
   const endDrag=e=>{
-    const wasTap=dragging&&e&&Math.hypot(e.clientX-downX,e.clientY-downY)<9
-      &&performance.now()-downT<500;
+    // Toque de dedo real: se mueve más que un clic de ratón. Umbral
+    // amplio (28px/900ms) y se busca la caja donde apoyó el dedo,
+    // no solo donde soltó (el árbol puede haberse movido entre tanto).
+    const wasTap=dragging&&e&&Math.hypot(e.clientX-downX,e.clientY-downY)<28
+      &&performance.now()-downT<900;
     dragging=false;lastInteract=performance.now();
     if(photoMode)velY=0; // quieto donde lo dejaste, sin inercia
     if(wasTap&&onGiftTap&&!photoMode){
-      // Toque (no arrastre): ¿qué cajita hay bajo el dedo?
-      const r=canvas.getBoundingClientRect();
-      const ndc=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,
-        -((e.clientY-r.top)/r.height)*2+1);
-      const ray=new THREE.Raycaster();ray.setFromCamera(ndc,camera);
-      const hits=ray.intersectObjects(giftMeshes,true);
-      if(hits.length){
-        let o=hits[0].object;
-        while(o&&o.userData.giftIndex==null)o=o.parent;
-        if(o)onGiftTap(o.userData.giftIndex);
+      const idx=pickGift(downX,downY)??pickGift(e.clientX,e.clientY);
+      if(idx!=null){
+        onGiftTap(idx);
+        // El clic sintetizado tras el toque táctil cae sobre lo que
+        // se acaba de abrir (p. ej. el fondo de la emergente «Espera
+        // un poquito») y lo cerraba al instante: se traga ese clic.
+        const suppress=ev=>{ev.stopPropagation();ev.preventDefault();};
+        document.addEventListener("click",suppress,{capture:true,once:true});
+        setTimeout(()=>document.removeEventListener("click",suppress,true),700);
       }
     }
   };
   canvas.addEventListener("pointerup",endDrag);
-  canvas.addEventListener("pointercancel",()=>endDrag(null));
+  canvas.addEventListener("pointercancel",endDrag);
   (function loop(now){
     requestAnimationFrame(loop);
     if(!dragging&&!(photoMode&&photoPaused)){
@@ -1023,8 +1053,8 @@ function buildTree(){
       showLabel&&!photoMode&&giftOpened.length===names.length?giftOpened[i]:null);
     box.userData.giftIndex=i;
     // Zona de toque generosa e invisible: tocar la caja (o su etiqueta) cuenta
-    const hit=new THREE.Mesh(new THREE.BoxGeometry(1.25,1.7,1.25),
-      new THREE.MeshBasicMaterial({visible:false}));
+    const hit=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.95,1.5),
+      new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}));
     hit.position.y=.62;box.add(hit);
     giftMeshes[i]=box;
     box.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
